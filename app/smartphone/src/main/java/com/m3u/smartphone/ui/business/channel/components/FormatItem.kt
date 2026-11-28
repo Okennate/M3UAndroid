@@ -2,11 +2,14 @@ package com.m3u.smartphone.ui.business.channel.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import com.m3u.data.service.PlayerTrack
@@ -20,22 +23,34 @@ internal fun FormatItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    MaterialTheme(
-        colorScheme = colorScheme.copy(
-            surface = if (selected) colorScheme.onSurface else colorScheme.surface,
-            onSurface = if (selected) colorScheme.surface else colorScheme.onSurface,
-            surfaceVariant = if (selected) colorScheme.onSurfaceVariant else colorScheme.surfaceVariant,
-            onSurfaceVariant = if (selected) colorScheme.surfaceVariant else colorScheme.onSurfaceVariant
-        )
-    ) {
-        ListItem(
-            headlineContent = {
-                Text(track.format.displayText(type, stringResource(string.feat_channel_track_unknown)))
-            },
-            modifier = modifier.clickable { onClick() }
-        )
+    val containerColor = if (selected) {
+        Color(0xFF163B8F).copy(alpha = 0.25f)
+    } else {
+        Color.Transparent
     }
+    val contentColor = if (selected) {
+        Color.White.copy(alpha = 0.75f)
+    } else {
+        Color.White.copy(alpha = 0.45f)
+    }
+
+    ListItem(
+        headlineContent = {
+            Text(
+                text = track.format.displayText(
+                    type,
+                    stringResource(string.feat_channel_track_unknown)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold.takeIf { selected }
+            )
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = containerColor,
+            headlineColor = contentColor
+        ),
+        modifier = modifier.clickable(onClick = onClick)
+    )
 }
 
 private fun Format.displayText(type: @C.TrackType Int, fallback: String): String = when (type) {
