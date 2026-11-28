@@ -178,22 +178,6 @@ private fun AppImpl(
     val navigationBackdrop = rememberLayerBackdrop()
     var nestedDetailVisible by remember { mutableStateOf(false) }
     var searchBarVisible by remember { mutableStateOf(true) }
-    val searchBarScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(
-                available: Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): Offset {
-                if (!searchActive && !imeVisible) {
-                    when {
-                        available.y < -1f -> searchBarVisible = false
-                        available.y > 1f -> searchBarVisible = true
-                    }
-                }
-                return Offset.Zero
-            }
-        }
-    }
     LaunchedEffect(entry?.destination?.route) {
         searchBarVisible = true
     }
@@ -220,10 +204,26 @@ private fun AppImpl(
     val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
         searchBarState.targetValue != SearchBarValue.Collapsed
     val imeVisible = WindowInsets.isImeVisible
+    val searchBarScrollConnection = remember(searchActive, imeVisible) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): Offset {
+                if (!searchActive && !imeVisible) {
+                    when {
+                        available.y < -1f -> searchBarVisible = false
+                        available.y > 1f -> searchBarVisible = true
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
     val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
     val showBottomNavigation = shouldShowBottomNavigation(
         mode = navigationMode,
-        isTopLevelRoute = isTopLevelRoute && searchBarVisible,
+        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
         isSearchActive = searchActive,
         isImeVisible = imeVisible,
     )
