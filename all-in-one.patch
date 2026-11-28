@@ -901,7 +901,7 @@ index 26defe3..6cce00b 100644
 @@ -174,11 +173,17 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
      put(PreferencesKeys.SCREENCAST, false)
      put(PreferencesKeys.SCREEN_ROTATING, false)
-     put(PreferencesKeys.UNSEENS_MILLISECONDS, UnseensMilliseconds.DAYS_3)
+     put(PreferencesKeys.UNSEENS_MILLISECONDS, UnseensMilliseconds.NEVER)
 -    put(PreferencesKeys.RECONNECT_MODE, ReconnectMode.RECONNECT)
 +    put(PreferencesKeys.RECONNECT_MODE, ReconnectMode.RETRY)
      put(PreferencesKeys.COLOR_ARGB, ThemePreference.DEFAULT.argb)
