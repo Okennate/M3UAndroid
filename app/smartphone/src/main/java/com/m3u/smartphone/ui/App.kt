@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
@@ -27,6 +29,9 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.nestedscroll.NestedScrollConnection
+import androidx.compose.foundation.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -172,6 +177,26 @@ private fun AppImpl(
     val textFieldState = rememberTextFieldState()
     val navigationBackdrop = rememberLayerBackdrop()
     var nestedDetailVisible by remember { mutableStateOf(false) }
+    var searchBarVisible by remember { mutableStateOf(true) }
+    val searchBarScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
+            ): Offset {
+                if (!searchActive && !imeVisible) {
+                    when {
+                        available.y < -1f -> searchBarVisible = false
+                        available.y > 1f -> searchBarVisible = true
+                    }
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(entry?.destination?.route) {
+        searchBarVisible = true
+    }
     val onNestedDetailVisibilityChanged = remember {
         { visible: Boolean -> nestedDetailVisible = visible }
     }
@@ -198,7 +223,7 @@ private fun AppImpl(
     val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
     val showBottomNavigation = shouldShowBottomNavigation(
         mode = navigationMode,
-        isTopLevelRoute = isTopLevelRoute,
+        isTopLevelRoute = isTopLevelRoute && searchBarVisible,
         isSearchActive = searchActive,
         isImeVisible = imeVisible,
     )
@@ -293,6 +318,7 @@ private fun AppImpl(
                 contentPadding = arguments.contentPadding,
                 showBottomEdgeBlur = arguments.showBottomEdgeBlur,
                 showContextualTopBar = arguments.showContextualTopBar,
+                showSearchBar = arguments.showSearchBar,
                 onNestedDetailVisibilityChanged =
                     arguments.onNestedDetailVisibilityChanged,
             )
@@ -307,6 +333,7 @@ private fun AppImpl(
         navigateToChannel = navigateToChannel,
         contentPadding = contentInsets.contentPadding,
         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
+        showSearchBar = searchBarVisible,
         showContextualTopBar = shouldShowContextualTopBar(
             isRootPlaylistConfiguration = isRootPlaylistConfiguration,
             isNestedDetailVisible = nestedDetailVisible,
@@ -461,6 +488,7 @@ private class AppContentArguments(
     val contentPadding: PaddingValues,
     val showBottomEdgeBlur: Boolean,
     val showContextualTopBar: Boolean,
+    val showSearchBar: Boolean,
     val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
 )
 
@@ -476,6 +504,7 @@ private fun AppContent(
     contentPadding: PaddingValues,
     showBottomEdgeBlur: Boolean,
     showContextualTopBar: Boolean,
+    showSearchBar: Boolean,
     onNestedDetailVisibilityChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -557,11 +586,19 @@ private fun AppContent(
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
             )
         } else {
-            TopSearchBar(
-                state = searchBarState,
-                inputField = inputField,
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
-            )
+            AnimatedVisibility(
+                visible = showSearchBar || searchActive,
+                enter = slideInVertically(initialOffsetY = { -it / 2 }) +
+                    fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                exit = slideOutVertically(targetOffsetY = { -it / 2 }) +
+                    fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+            ) {
+                TopSearchBar(
+                    state = searchBarState,
+                    inputField = inputField,
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+                )
+            }
             ExpandedFullScreenSearchBar(
                 inputField = inputField,
                 state = searchBarState,
@@ -601,7 +638,8 @@ private fun AppContent(
             onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .nestedScroll(searchBarScrollConnection),
         )
     }
 }
