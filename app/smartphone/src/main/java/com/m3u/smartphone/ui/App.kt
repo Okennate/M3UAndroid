@@ -178,9 +178,6 @@ private fun AppImpl(
     val navigationBackdrop = rememberLayerBackdrop()
     var nestedDetailVisible by remember { mutableStateOf(false) }
     var searchBarVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(entry?.destination?.route) {
-        searchBarVisible = true
-    }
     val onNestedDetailVisibilityChanged = remember {
         { visible: Boolean -> nestedDetailVisible = visible }
     }
@@ -188,6 +185,9 @@ private fun AppImpl(
     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
     val entry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(entry?.destination?.route) {
+        searchBarVisible = true
+    }
     val currentDestination by remember(entry) {
         derivedStateOf {
             Destination.of(entry?.destination?.route)
