@@ -319,6 +319,8 @@ private fun AppImpl(
                 showBottomEdgeBlur = arguments.showBottomEdgeBlur,
                 showContextualTopBar = arguments.showContextualTopBar,
                 showSearchBar = arguments.showSearchBar,
+                searchActive = arguments.searchActive,
+                searchBarScrollConnection = arguments.searchBarScrollConnection,
                 onNestedDetailVisibilityChanged =
                     arguments.onNestedDetailVisibilityChanged,
             )
@@ -334,6 +336,8 @@ private fun AppImpl(
         contentPadding = contentInsets.contentPadding,
         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
         showSearchBar = searchBarVisible,
+        searchActive = searchActive,
+        searchBarScrollConnection = searchBarScrollConnection,
         showContextualTopBar = shouldShowContextualTopBar(
             isRootPlaylistConfiguration = isRootPlaylistConfiguration,
             isNestedDetailVisible = nestedDetailVisible,
@@ -489,6 +493,8 @@ private class AppContentArguments(
     val showBottomEdgeBlur: Boolean,
     val showContextualTopBar: Boolean,
     val showSearchBar: Boolean,
+    val searchActive: Boolean,
+    val searchBarScrollConnection: NestedScrollConnection,
     val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
 )
 
@@ -505,6 +511,8 @@ private fun AppContent(
     showBottomEdgeBlur: Boolean,
     showContextualTopBar: Boolean,
     showSearchBar: Boolean,
+    searchActive: Boolean,
+    searchBarScrollConnection: NestedScrollConnection,
     onNestedDetailVisibilityChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
