@@ -430,6 +430,16 @@ index 1779679..57610fa 100644
      }
  
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
+@@ -22,5 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.LazyListScope
+ import androidx.compose.foundation.lazy.LazyListState
+ import androidx.compose.foundation.lazy.LazyRow
++import androidx.compose.foundation.pager.HorizontalPager
++import androidx.compose.foundation.pager.rememberPagerState
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.material3.Tab
++import androidx.compose.material3.TabRow
 index 5b8c07a..07e70eb 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
@@ -512,21 +522,92 @@ index 5b8c07a..07e70eb 100644
                  Text(
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
-@@ -362,8 +381,13 @@
-         if (isChannelsSupported) {
-             ChannelGallery(
-                 // TODO
-                 value = ChannelGalleryValue.PagingChannel(channels, channelId),
-                 isPanelExpanded = isPanelExpanded,
+@@ -362,21 +381,64 @@
+-        if (isChannelsSupported) {
+-            ChannelGallery(
+-                // TODO
+-                value = ChannelGalleryValue.PagingChannel(channels, channelId),
+-                isPanelExpanded = isPanelExpanded,
 -                vertical = !isProgrammeSupported
-+                vertical = true,
-+                modifier = if (isProgrammeSupported) {
-+                    Modifier.fillMaxWidth().weight(1f)
+-            )
+-        }
+-
+-        if (isProgrammeSupported) {
+-            ProgramGuide(
+-                isPanelExpanded = isPanelExpanded,
+-                programmes = programmes,
+-                range = programmeRange,
+-                programmeReminderIds = programmeReminderIds,
+-                onProgrammePressed = onProgrammePressed,
+-                modifier = Modifier
+-                    .fillMaxWidth()
+-                    .weight(1f)
+-            )
+-        }
++        if (isChannelsSupported && isProgrammeSupported) {
++            val pagerState = rememberPagerState(pageCount = { 2 })
++            val coroutineScope = rememberCoroutineScope()
++
++            TabRow(selectedTabIndex = pagerState.currentPage) {
++                Tab(
++                    selected = pagerState.currentPage == 0,
++                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
++                    text = { Text("Channels") }
++                )
++                Tab(
++                    selected = pagerState.currentPage == 1,
++                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
++                    text = { Text("TV Guide") }
++                )
++            }
++
++            HorizontalPager(
++                state = pagerState,
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .weight(1f)
++            ) { page ->
++                if (page == 0) {
++                    ChannelGallery(
++                        value = ChannelGalleryValue.PagingChannel(channels, channelId),
++                        isPanelExpanded = isPanelExpanded,
++                        vertical = true,
++                        modifier = Modifier.fillMaxSize()
++                    )
 +                } else {
-+                    Modifier.fillMaxWidth()
++                    ProgramGuide(
++                        isPanelExpanded = isPanelExpanded,
++                        programmes = programmes,
++                        range = programmeRange,
++                        programmeReminderIds = programmeReminderIds,
++                        onProgrammePressed = onProgrammePressed,
++                        modifier = Modifier.fillMaxSize()
++                    )
 +                }
-             )
-         }
++            }
++        } else {
++            if (isChannelsSupported) {
++                ChannelGallery(
++                    value = ChannelGalleryValue.PagingChannel(channels, channelId),
++                    isPanelExpanded = isPanelExpanded,
++                    vertical = true,
++                    modifier = Modifier.fillMaxWidth().weight(1f)
++                )
++            }
++
++            if (isProgrammeSupported) {
++                ProgramGuide(
++                    isPanelExpanded = isPanelExpanded,
++                    programmes = programmes,
++                    range = programmeRange,
++                    programmeReminderIds = programmeReminderIds,
++                    onProgrammePressed = onProgrammePressed,
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .weight(1f)
++                )
++            }
++        }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
 index 930b30e..d9d1577 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
