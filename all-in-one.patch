@@ -433,7 +433,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 index 5b8c07a..07e70eb 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
-@@ -1,562 +1,561 @@
+@@ -1,562 +1,585 @@
 -package com.m3u.smartphone.ui.business.channel.components
 -
 -import androidx.compose.animation.AnimatedVisibility
@@ -1020,6 +1020,8 @@ index 5b8c07a..07e70eb 100644
 +import androidx.compose.foundation.lazy.LazyListScope
 +import androidx.compose.foundation.lazy.LazyListState
 +import androidx.compose.foundation.lazy.LazyRow
++import androidx.compose.foundation.pager.HorizontalPager
++import androidx.compose.foundation.pager.rememberPagerState
 +import androidx.compose.foundation.lazy.items
 +import androidx.compose.foundation.lazy.rememberLazyListState
 +import androidx.compose.foundation.rememberScrollState
@@ -1040,6 +1042,8 @@ index 5b8c07a..07e70eb 100644
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Surface
 +import androidx.compose.material3.Text
++import androidx.compose.material3.Tab
++import androidx.compose.material3.TabRow
 +import androidx.compose.material3.surfaceColorAtElevation
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.Immutable
@@ -1073,6 +1077,7 @@ index 5b8c07a..07e70eb 100644
 +import com.m3u.data.database.model.Programme
 +import com.m3u.data.database.model.ProgrammeRange
 +import com.m3u.data.service.MediaCommand
++import com.m3u.data.worker.ProgrammeReminder
 +import com.m3u.i18n.R.string
 +import com.m3u.smartphone.TimeUtils.formatEOrSh
 +import com.m3u.smartphone.TimeUtils.toEOrSh
@@ -1093,6 +1098,7 @@ index 5b8c07a..07e70eb 100644
 +@Composable
 +internal fun PlayerPanel(
 +    title: String,
++    qualityLabel: String?,
 +    playlistTitle: String,
 +    channelId: Int,
 +    isChannelsSupported: Boolean,
@@ -1142,6 +1148,7 @@ index 5b8c07a..07e70eb 100644
 +
 +        PlayerPanelImpl(
 +            title = title,
++            qualityLabel = qualityLabel,
 +            playlistTitle = playlistTitle,
 +            channelId = channelId,
 +            isChannelsSupported = isChannelsSupported,
@@ -1242,7 +1249,7 @@ index 5b8c07a..07e70eb 100644
 +                                val isReminderShowing = Clock.System.now()
 +                                    .toEpochMilliseconds() < currentProgramme.start
 +                                if (isReminderShowing) {
-+                                    val inReminder = currentProgramme.id in programmeReminderIds
++                                    val inReminder = ProgrammeReminder.keyOf(currentProgramme) in programmeReminderIds
 +                                    IconButton(
 +                                        onClick = {
 +                                            if (inReminder) onCancelRemindProgramme(currentProgramme)
@@ -1294,6 +1301,7 @@ index 5b8c07a..07e70eb 100644
 +@Composable
 +fun PlayerPanelImpl(
 +    title: String,
++    qualityLabel: String? = null,
 +    playlistTitle: String,
 +    channelId: Int,
 +    isChannelsSupported: Boolean,
@@ -1328,14 +1336,29 @@ index 5b8c07a..07e70eb 100644
 +                modifier = Modifier
 +                    .weight(1f)
 +            ) {
-+                Text(
-+                    text = title.trim(),
-+                    style = MaterialTheme.typography.titleMedium,
-+                    fontWeight = FontWeight.ExtraBold,
-+                    maxLines = 1,
-+                    overflow = TextOverflow.Ellipsis,
-+                    modifier = Modifier.basicMarquee()
-+                )
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Text(
++                        text = title.trim(),
++                        style = MaterialTheme.typography.titleMedium,
++                        fontWeight = FontWeight.ExtraBold,
++                        maxLines = 1,
++                        overflow = TextOverflow.Ellipsis,
++                        modifier = Modifier
++                            .weight(1f, fill = false)
++                            .basicMarquee()
++                    )
++                    if (qualityLabel != null) {
++                        Text(
++                            text = qualityLabel,
++                            style = MaterialTheme.typography.labelMedium,
++                            color = LocalContentColor.current.copy(0.54f),
++                            fontFamily = FontFamilies.LexendExa,
++                            maxLines = 1,
++                            softWrap = false,
++                            modifier = Modifier.padding(start = spacing.small)
++                        )
++                    }
++                }
 +                Text(
 +                    text = playlistTitle.trim(),
 +                    style = MaterialTheme.typography.labelMedium,
@@ -1357,6 +1380,7 @@ index 5b8c07a..07e70eb 100644
 +        }
 +
 +
++        if (isChannelsSupported) {
 +            ChannelGallery(
 +                // TODO
 +                value = ChannelGalleryValue.PagingChannel(channels, channelId),
