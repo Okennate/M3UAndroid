@@ -2140,13 +2140,6 @@ index 64923da..fe878cb 100644
  fun VideoSize.toRect(): Rect {
      return Rect(0, 0, width, height)
  }
-@@ -1218,6 +1472,6 @@ private sealed class MimetypeChain(val url: String) {
-     class Unsupported(url: String) : MimetypeChain(url)
- 
-     companion object {
-         val ORDERS = arrayOf(
-             MimeTypes.APPLICATION_SS,
-             MimeTypes.APPLICATION_M3U8,
 diff --git a/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
 new file mode 100644
 index 0000000..3367c89
