@@ -1561,7 +1561,7 @@ index 1c37fbd..81df1d9 100644
      override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
          val channel = channelDao.get(channelId) ?: return null
          val relationId = channel.relationId ?: return null
-@@ -200,13 +200,23 @@
+@@ -200,13 +221,23 @@
 -                            val allowedChannelIds = ownerPlaylistUrls
 -                                .filter { playlistUrl ->
 -                                    playlistDao.get(playlistUrl)
