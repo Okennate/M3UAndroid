@@ -512,6 +512,22 @@ index 5b8c07a..07e70eb 100644
                  Text(
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
+@@ -362,8 +381,11 @@
+         if (isChannelsSupported) {
+             ChannelGallery(
+                 // TODO
+                 value = ChannelGalleryValue.PagingChannel(channels, channelId),
+                 isPanelExpanded = isPanelExpanded,
+-                vertical = !isProgrammeSupported
++                vertical = true,
++                modifier = if (isProgrammeSupported) {
++                    Modifier.fillMaxWidth().weight(1f)
++                } else {
++                    Modifier.fillMaxWidth()
++                }
+             )
+         }
+
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
 index 930b30e..d9d1577 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
