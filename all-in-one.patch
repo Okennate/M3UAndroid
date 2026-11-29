@@ -1598,10 +1598,10 @@ index 1c37fbd..81df1d9 100644
 +                                    values.distinct().singleOrNull()?.let { key to it }
 +                                }
 +                                .toMap()
-@@ -215,1 +393,1 @@
+@@ -215,1 +246,1 @@
 -                                    "No playlist tvg-id values are available for EPG matching"
 +                                    "No playlist channel IDs or names are available for EPG matching"
-@@ -260,4 +280,4 @@
+@@ -260,4 +291,4 @@
 -    private suspend fun stageProgrammes(
 -        epgUrl: String,
 -        allowedChannelIds: Set<String>,
@@ -1610,7 +1610,7 @@ index 1c37fbd..81df1d9 100644
 +        epgUrl: String,
 +        allowedChannelIds: Map<String, String>,
 +    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
-@@ -277,5 +297,17 @@
+@@ -277,5 +308,17 @@
 -                    .filter { programme ->
 -                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
 -                    }
@@ -1633,7 +1633,7 @@ index 1c37fbd..81df1d9 100644
 +                        runCatching {
 +                            source.toProgramme(epgUrl).copy(channelId = relationId)
 +                        }
-@@ -385,3 +423,10 @@
+@@ -385,3 +428,10 @@
  internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
  
 +/**
