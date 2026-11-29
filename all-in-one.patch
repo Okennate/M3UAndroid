@@ -3568,7 +3568,7 @@ diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/
 index 329e070..0000000 100644
 --- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
 +++ b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
-@@ -1,141 +1,170 @@
+@@ -1,140 +1,169 @@
 -package com.m3u.data.parser.epg
 -
 -import android.util.Xml
