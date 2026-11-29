@@ -512,7 +512,7 @@ index 5b8c07a..07e70eb 100644
                  Text(
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
-@@ -362,8 +381,11 @@
+@@ -362,8 +381,13 @@
          if (isChannelsSupported) {
              ChannelGallery(
                  // TODO
@@ -527,7 +527,6 @@ index 5b8c07a..07e70eb 100644
 +                }
              )
          }
-
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
 index 930b30e..d9d1577 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
@@ -3497,7 +3496,6 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
-
 diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
 index 329e070..0000000 100644
 --- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
