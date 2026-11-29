@@ -1617,6 +1617,13 @@ index 64923da..fe878cb 100644
  import javax.inject.Inject
  import kotlin.time.Duration.Companion.seconds
  import androidx.media3.exoplayer.DefaultLoadControl
+@@ -105,3 +105,6 @@
+ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+ 
++private const val THUMBNAIL_PARALLELISM = 2
++private const val THUMBNAIL_PURGE_AGE_MS = 7L * 24 * 60 * 60 * 1000
++
+ class PlayerManagerImpl @Inject constructor(
 @@ -121,6 +132,17 @@ class PlayerManagerImpl @Inject constructor(
      private val mainCoroutineScope = CoroutineScope(Dispatchers.Main)
      private val ioCoroutineScope = CoroutineScope(Dispatchers.IO)
@@ -2137,8 +2144,6 @@ index 64923da..fe878cb 100644
      class Unsupported(url: String) : MimetypeChain(url)
  
      companion object {
-+        private const val THUMBNAIL_PARALLELISM = 2
-+        private const val THUMBNAIL_PURGE_AGE_MS = 7L * 24 * 60 * 60 * 1000
          val ORDERS = arrayOf(
              MimeTypes.APPLICATION_SS,
              MimeTypes.APPLICATION_M3U8,
