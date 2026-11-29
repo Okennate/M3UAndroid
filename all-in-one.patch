@@ -1491,7 +1491,7 @@ diff --git a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepos
 index 1c37fbd..0000000 100644
 --- a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
 +++ b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
-@@ -1,388 +1,438 @@
+@@ -1,387 +1,437 @@
 -package com.m3u.data.repository.programme
 -
 -import android.content.Context
@@ -1879,7 +1879,6 @@ index 1c37fbd..0000000 100644
 -    lastSuccessfulRefresh > 0L &&
 -    now >= lastSuccessfulRefresh &&
 -    now - lastSuccessfulRefresh < EPG_CACHE_TTL_MILLIS
--
 +package com.m3u.data.repository.programme
 +
 +import android.content.Context
@@ -2317,7 +2316,6 @@ index 1c37fbd..0000000 100644
 +    lastSuccessfulRefresh > 0L &&
 +    now >= lastSuccessfulRefresh &&
 +    now - lastSuccessfulRefresh < EPG_CACHE_TTL_MILLIS
-+
 diff --git a/data/src/main/java/com/m3u/data/service/PlayerManager.kt b/data/src/main/java/com/m3u/data/service/PlayerManager.kt
 index b4a934c..d4f909e 100644
 --- a/data/src/main/java/com/m3u/data/service/PlayerManager.kt
