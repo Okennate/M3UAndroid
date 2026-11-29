@@ -430,6 +430,9 @@ index 1779679..57610fa 100644
      }
  
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
+index 5b8c07a..07e70eb 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 @@ -22,5 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
  import androidx.compose.foundation.lazy.LazyListScope
  import androidx.compose.foundation.lazy.LazyListState
@@ -440,9 +443,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  import androidx.compose.foundation.lazy.rememberLazyListState
 +import androidx.compose.material3.Tab
 +import androidx.compose.material3.TabRow
-index 5b8c07a..07e70eb 100644
---- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
-+++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 @@ -75,6 +75,7 @@ import com.m3u.data.database.model.Episode
  import com.m3u.data.database.model.Programme
  import com.m3u.data.database.model.ProgrammeRange
