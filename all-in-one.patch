@@ -1502,32 +1502,90 @@ index 1c37fbd..81df1d9 100644
      override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
          val channel = channelDao.get(channelId) ?: return null
          val relationId = channel.relationId ?: return null
-@@ -197,14 +218,18 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
-                                 return@withExclusive true
-                             }
- 
+@@ -200,13 +221,23 @@
 -                            val allowedChannelIds = ownerPlaylistUrls
 -                                .filter { playlistUrl ->
 -                                    playlistDao.get(playlistUrl)
 -                                        ?.epgUrlsOrXtreamXmlUrl()
 -                                        ?.contains(epgUrl) == true
-+                            // The import below replaces ALL programmes stored for this EPG URL
-+                            // (cleanByEpgUrl), so the channel filter must cover every playlist
-+                            // that uses this URL, not only the playlist being refreshed.
-+                            // Otherwise refreshing playlist A erases the guide of playlist B.
+-                                }
+-                                .flatMap { playlistUrl ->
+-                                    channelDao.getByPlaylistUrl(playlistUrl)
+-                                        .mapNotNull { channel ->
+-                                            channel.relationId?.takeIf(String::isNotBlank)
+-                                        }
+-                                }
+-                                .toSet()
 +                            val allowedChannelIds = playlistDao.getAll()
 +                                .filter { playlist ->
 +                                    runCatching { playlist.epgUrlsOrXtreamXmlUrl() }
 +                                        .getOrDefault(emptyList())
 +                                        .contains(epgUrl)
-                                 }
--                                .flatMap { playlistUrl ->
--                                    channelDao.getByPlaylistUrl(playlistUrl)
++                                }
 +                                .flatMap { playlist ->
 +                                    channelDao.getByPlaylistUrl(playlist.url)
-                                         .mapNotNull { channel ->
-                                             channel.relationId?.takeIf(String::isNotBlank)
-                                         }
++                                        .flatMap { channel ->
++                                            val relationId = channel.relationId
++                                                ?.takeIf(String::isNotBlank)
++                                                ?: channel.title.takeIf(String::isNotBlank)
++                                            if (relationId == null) emptyList()
++                                            else listOfNotNull(channel.relationId, channel.title)
++                                                .filter(String::isNotBlank)
++                                                .map { normalizeEpgChannelKey(it) to relationId }
++                                        }
++                                }
++                                .groupBy({ it.first }, { it.second })
++                                .mapNotNull { (key, values) ->
++                                    values.distinct().singleOrNull()?.let { key to it }
++                                }
++                                .toMap()
+@@ -215,1 +393,1 @@
+-                                    "No playlist tvg-id values are available for EPG matching"
++                                    "No playlist channel IDs or names are available for EPG matching"
+@@ -260,4 +280,4 @@
+-    private suspend fun stageProgrammes(
+-        epgUrl: String,
+-        allowedChannelIds: Set<String>,
+-    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
++    private suspend fun stageProgrammes(
++        epgUrl: String,
++        allowedChannelIds: Map<String, String>,
++    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
+@@ -277,5 +297,17 @@
+-                    .filter { programme ->
+-                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
+-                    }
+-                    .mapNotNull { source ->
+-                        runCatching { source.toProgramme(epgUrl) }
++                    .filter { programme ->
++                        programme.channel.isNotBlank() &&
++                            (normalizeEpgChannelKey(programme.channel) in allowedChannelIds ||
++                                programme.channelNames.any {
++                                    normalizeEpgChannelKey(it) in allowedChannelIds
++                                })
++                    }
++                    .mapNotNull { source ->
++                        val relationId = (sequenceOf(source.channel) + source.channelNames.asSequence())
++                            .mapNotNull { name ->
++                                allowedChannelIds[normalizeEpgChannelKey(name)]
++                            }
++                            .distinct()
++                            .singleOrNull() ?: return@mapNotNull null
++                        runCatching {
++                            source.toProgramme(epgUrl).copy(channelId = relationId)
++                        }
+@@ -385,3 +423,10 @@
+ internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
+ 
++/**
++ * Normalizes an XMLTV channel ID or display name for fallback matching.
++ * Ambiguous aliases are discarded while the playlist alias map is built.
++ */
++private fun normalizeEpgChannelKey(value: String): String =
++    value.trim().lowercase().filter(Char::isLetterOrDigit)
++
+ internal fun shouldSkipEpgRefresh(
+
 diff --git a/data/src/main/java/com/m3u/data/service/PlayerManager.kt b/data/src/main/java/com/m3u/data/service/PlayerManager.kt
 index b4a934c..d4f909e 100644
 --- a/data/src/main/java/com/m3u/data/service/PlayerManager.kt
@@ -2693,3 +2751,422 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
+
+diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
+index 73c8c11..0000000 100644
+--- a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
++++ b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
+@@ -1,48 +1,50 @@
+-package com.m3u.data.parser.epg
+-
+-import com.m3u.data.database.model.Programme
+-import java.time.ZonedDateTime
+-import java.time.format.DateTimeFormatterBuilder
+-
+-data class EpgProgramme(
+-    val channel: String,
+-    // use [readEpochMilliseconds]
+-    val start: String? = null,
+-    // use [readEpochMilliseconds]
+-    val stop: String? = null,
+-    val title: String? = null,
+-    val desc: String? = null,
+-    val icon: String? = null,
+-    val categories: List<String>
+-) {
+-    companion object {
+-        fun readEpochMilliseconds(time: String): Long = ZonedDateTime
+-            .parse(time, EPG_DATE_TIME_FORMATTER)
+-            .toInstant()
+-            .toEpochMilli()
+-
+-        private val EPG_DATE_TIME_FORMATTER = DateTimeFormatterBuilder()
+-            .appendPattern("yyyyMMddHHmmss")
+-            .optionalStart()
+-            .appendPattern(" Z")
+-            .optionalEnd()
+-            .toFormatter()
+-    }
+-}
+-
+-fun EpgProgramme.toProgramme(
+-    epgUrl: String
+-): Programme = Programme(
+-    epgUrl = epgUrl,
+-    start = start?.let {
+-        EpgProgramme.readEpochMilliseconds(it)
+-    } ?: 0L,
+-    end = stop?.let {
+-        EpgProgramme.readEpochMilliseconds(it)
+-    } ?: 0L,
+-    title = title.orEmpty(),
+-    description = desc.orEmpty(),
+-    icon = icon,
+-    categories = categories,
+-    channelId = channel
+-)
++package com.m3u.data.parser.epg
++
++import com.m3u.data.database.model.Programme
++import java.time.ZonedDateTime
++import java.time.format.DateTimeFormatterBuilder
++
++data class EpgProgramme(
++    val channel: String,
++    // use [readEpochMilliseconds]
++    val start: String? = null,
++    // use [readEpochMilliseconds]
++    val stop: String? = null,
++    val title: String? = null,
++    val desc: String? = null,
++    val icon: String? = null,
++    val categories: List<String>,
++    // XMLTV display names support playlists that do not provide tvg-id.
++    val channelNames: List<String> = emptyList()
++) {
++    companion object {
++        fun readEpochMilliseconds(time: String): Long = ZonedDateTime
++            .parse(time, EPG_DATE_TIME_FORMATTER)
++            .toInstant()
++            .toEpochMilli()
++
++        private val EPG_DATE_TIME_FORMATTER = DateTimeFormatterBuilder()
++            .appendPattern("yyyyMMddHHmmss")
++            .optionalStart()
++            .appendPattern(" Z")
++            .optionalEnd()
++            .toFormatter()
++    }
++}
++
++fun EpgProgramme.toProgramme(
++    epgUrl: String
++): Programme = Programme(
++    epgUrl = epgUrl,
++    start = start?.let {
++        EpgProgramme.readEpochMilliseconds(it)
++    } ?: 0L,
++    end = stop?.let {
++        EpgProgramme.readEpochMilliseconds(it)
++    } ?: 0L,
++    title = title.orEmpty(),
++    description = desc.orEmpty(),
++    icon = icon,
++    categories = categories,
++    channelId = channel
++)
+
+diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
+index 329e070..0000000 100644
+--- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
++++ b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
+@@ -1,140 +1,169 @@
+-package com.m3u.data.parser.epg
+-
+-import android.util.Xml
+-import kotlinx.coroutines.Dispatchers
+-import kotlinx.coroutines.flow.Flow
+-import kotlinx.coroutines.flow.channelFlow
+-import kotlinx.coroutines.flow.flowOn
+-import org.xmlpull.v1.XmlPullParser
+-import org.xmlpull.v1.XmlPullParserException
+-import java.io.InputStream
+-import javax.inject.Inject
+-
+-internal class EpgParserImpl @Inject constructor() : EpgParser {
+-    override fun readProgrammes(input: InputStream): Flow<EpgProgramme> = channelFlow {
+-        val parser = Xml.newPullParser().apply {
+-            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+-            setInput(input, null)
+-        }
+-
+-        // Do not silently accept an empty response, HTML error page, or a
+-        // document whose root is not XMLTV. Import staging preserves old data
+-        // whenever this parser fails.
+-        while (parser.eventType != XmlPullParser.START_TAG &&
+-            parser.next() != XmlPullParser.END_DOCUMENT
+-        ) {
+-            // Advance to the document root.
+-        }
+-        if (parser.eventType != XmlPullParser.START_TAG || parser.name != "tv") {
+-            throw XmlPullParserException("Expected XMLTV <tv> root element")
+-        }
+-
+-        var finished = false
+-        while (!finished) {
+-            when (parser.next()) {
+-                XmlPullParser.START_TAG -> {
+-                    if (parser.name == "programme") {
+-                        // Structural XML errors fail the source rather than
+-                        // committing a partially parsed replacement.
+-                        send(parser.readProgramme())
+-                    } else {
+-                        parser.skip()
+-                    }
+-                }
+-
+-                XmlPullParser.END_TAG -> {
+-                    if (parser.name == "tv") finished = true
+-                }
+-
+-                XmlPullParser.END_DOCUMENT -> {
+-                    throw XmlPullParserException("Unexpected end of XMLTV document")
+-                }
+-            }
+-        }
+-        // Consume the document tail too, so trailing garbage or a second root
+-        // cannot make a malformed feed look like a successful partial import.
+-        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+-            if (parser.eventType == XmlPullParser.START_TAG) {
+-                throw XmlPullParserException("Unexpected content after XMLTV </tv>")
+-            }
+-        }
+-    }.flowOn(Dispatchers.Default)
+-
+-    private fun XmlPullParser.readProgramme(): EpgProgramme {
+-        require(XmlPullParser.START_TAG, null, "programme")
+-        val start = getAttributeValue(null, "start")
+-        val stop = getAttributeValue(null, "stop")
+-        val channel = getAttributeValue(null, "channel").orEmpty()
+-        var title: String? = null
+-        var desc: String? = null
+-        val categories = mutableListOf<String>()
+-        var icon: String? = null
+-
+-        var finished = false
+-        while (!finished) {
+-            when (next()) {
+-                XmlPullParser.START_TAG -> when (name) {
+-                    "title" -> title = readTextElement("title")
+-                    "desc" -> desc = readTextElement("desc")
+-                    "category" -> readTextElement("category")?.let(categories::add)
+-                    "icon" -> {
+-                        icon = getAttributeValue(null, "src")
+-                        skip()
+-                    }
+-                    else -> skip()
+-                }
+-
+-                XmlPullParser.END_TAG -> {
+-                    if (name == "programme") finished = true
+-                }
+-
+-                XmlPullParser.END_DOCUMENT -> {
+-                    throw XmlPullParserException("Unexpected end inside XMLTV programme")
+-                }
+-            }
+-        }
+-
+-        return EpgProgramme(
+-            start = start,
+-            stop = stop,
+-            channel = channel,
+-            title = title,
+-            desc = desc,
+-            icon = icon,
+-            categories = categories
+-        )
+-    }
+-
+-    private fun XmlPullParser.readTextElement(elementName: String): String? {
+-        require(XmlPullParser.START_TAG, null, elementName)
+-        val result = StringBuilder()
+-        var depth = 1
+-        while (depth > 0) {
+-            when (next()) {
+-                XmlPullParser.START_TAG -> depth++
+-                XmlPullParser.END_TAG -> depth--
+-                XmlPullParser.TEXT,
+-                XmlPullParser.CDSECT,
+-                XmlPullParser.ENTITY_REF -> result.append(text)
+-                XmlPullParser.END_DOCUMENT -> {
+-                    throw XmlPullParserException("Unexpected end inside XMLTV <$elementName>")
+-                }
+-            }
+-        }
+-        return result.toString().trim().takeIf(String::isNotEmpty)
+-    }
+-
+-    private fun XmlPullParser.skip() {
+-        check(eventType == XmlPullParser.START_TAG)
+-        var depth = 1
+-        while (depth > 0) {
+-            when (next()) {
+-                XmlPullParser.START_TAG -> depth++
+-                XmlPullParser.END_TAG -> depth--
+-                XmlPullParser.END_DOCUMENT -> {
+-                    throw XmlPullParserException("Unexpected end while skipping XMLTV element")
+-                }
+-            }
+-        }
+-    }
+-}
++package com.m3u.data.parser.epg
++
++import android.util.Xml
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.channelFlow
++import kotlinx.coroutines.flow.flowOn
++import org.xmlpull.v1.XmlPullParser
++import org.xmlpull.v1.XmlPullParserException
++import java.io.InputStream
++import javax.inject.Inject
++
++internal class EpgParserImpl @Inject constructor() : EpgParser {
++    override fun readProgrammes(input: InputStream): Flow<EpgProgramme> = channelFlow {
++        val parser = Xml.newPullParser().apply {
++            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
++            setInput(input, null)
++        }
++
++        // Do not silently accept an empty response, HTML error page, or a
++        // document whose root is not XMLTV. Import staging preserves old data
++        // whenever this parser fails.
++        while (parser.eventType != XmlPullParser.START_TAG &&
++            parser.next() != XmlPullParser.END_DOCUMENT
++        ) {
++            // Advance to the document root.
++        }
++        if (parser.eventType != XmlPullParser.START_TAG || parser.name != "tv") {
++            throw XmlPullParserException("Expected XMLTV <tv> root element")
++        }
++
++        val channelNamesById = mutableMapOf<String, List<String>>()
++        var finished = false
++        while (!finished) {
++            when (parser.next()) {
++                XmlPullParser.START_TAG -> {
++                    when (parser.name) {
++                        "channel" -> {
++                            val (id, names) = parser.readChannel()
++                            if (id.isNotBlank()) channelNamesById[id] = names
++                        }
++                        "programme" -> {
++                            // Structural XML errors fail the source rather than committing a
++                            // partially parsed replacement.
++                            val programme = parser.readProgramme()
++                            send(programme.copy(channelNames = channelNamesById[programme.channel].orEmpty()))
++                        }
++                        else -> parser.skip()
++                    }
++                }
++
++                XmlPullParser.END_TAG -> {
++                    if (parser.name == "tv") finished = true
++                }
++
++                XmlPullParser.END_DOCUMENT -> {
++                    throw XmlPullParserException("Unexpected end of XMLTV document")
++                }
++            }
++        }
++        // Consume the document tail too, so trailing garbage or a second root
++        // cannot make a malformed feed look like a successful partial import.
++        while (parser.next() != XmlPullParser.END_DOCUMENT) {
++            if (parser.eventType == XmlPullParser.START_TAG) {
++                throw XmlPullParserException("Unexpected content after XMLTV </tv>")
++            }
++        }
++    }.flowOn(Dispatchers.Default)
++
++    private fun XmlPullParser.readChannel(): Pair<String, List<String>> {
++        require(XmlPullParser.START_TAG, null, "channel")
++        val id = getAttributeValue(null, "id").orEmpty()
++        val displayNames = mutableListOf<String>()
++        var finished = false
++        while (!finished) {
++            when (next()) {
++                XmlPullParser.START_TAG -> {
++                    if (name == "display-name") {
++                        readTextElement("display-name")?.let(displayNames::add)
++                    } else {
++                        skip()
++                    }
++                }
++                XmlPullParser.END_TAG -> if (name == "channel") finished = true
++                XmlPullParser.END_DOCUMENT ->
++                    throw XmlPullParserException("Unexpected end inside XMLTV channel")
++            }
++        }
++        return id to displayNames
++    }
++
++    private fun XmlPullParser.readProgramme(): EpgProgramme {
++        require(XmlPullParser.START_TAG, null, "programme")
++        val start = getAttributeValue(null, "start")
++        val stop = getAttributeValue(null, "stop")
++        val channel = getAttributeValue(null, "channel").orEmpty()
++        var title: String? = null
++        var desc: String? = null
++        val categories = mutableListOf<String>()
++        var icon: String? = null
++
++        var finished = false
++        while (!finished) {
++            when (next()) {
++                XmlPullParser.START_TAG -> when (name) {
++                    "title" -> title = readTextElement("title")
++                    "desc" -> desc = readTextElement("desc")
++                    "category" -> readTextElement("category")?.let(categories::add)
++                    "icon" -> {
++                        icon = getAttributeValue(null, "src")
++                        skip()
++                    }
++                    else -> skip()
++                }
++
++                XmlPullParser.END_TAG -> {
++                    if (name == "programme") finished = true
++                }
++
++                XmlPullParser.END_DOCUMENT -> {
++                    throw XmlPullParserException("Unexpected end inside XMLTV programme")
++                }
++            }
++        }
++
++        return EpgProgramme(
++            start = start,
++            stop = stop,
++            channel = channel,
++            title = title,
++            desc = desc,
++            icon = icon,
++            categories = categories
++        )
++    }
++
++    private fun XmlPullParser.readTextElement(elementName: String): String? {
++        require(XmlPullParser.START_TAG, null, elementName)
++        val result = StringBuilder()
++        var depth = 1
++        while (depth > 0) {
++            when (next()) {
++                XmlPullParser.START_TAG -> depth++
++                XmlPullParser.END_TAG -> depth--
++                XmlPullParser.TEXT,
++                XmlPullParser.CDSECT,
++                XmlPullParser.ENTITY_REF -> result.append(text)
++                XmlPullParser.END_DOCUMENT -> {
++                    throw XmlPullParserException("Unexpected end inside XMLTV <$elementName>")
++                }
++            }
++        }
++        return result.toString().trim().takeIf(String::isNotEmpty)
++    }
++
++    private fun XmlPullParser.skip() {
++        check(eventType == XmlPullParser.START_TAG)
++        var depth = 1
++        while (depth > 0) {
++            when (next()) {
++                XmlPullParser.START_TAG -> depth++
++                XmlPullParser.END_TAG -> depth--
++                XmlPullParser.END_DOCUMENT -> {
++                    throw XmlPullParserException("Unexpected end while skipping XMLTV element")
++                }
++            }
++        }
++    }
++}
