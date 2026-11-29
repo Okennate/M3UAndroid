@@ -2140,7 +2140,7 @@ index 64923da..fe878cb 100644
  fun VideoSize.toRect(): Rect {
      return Rect(0, 0, width, height)
  }
-@@ -1218,6 +1472,8 @@ private sealed class MimetypeChain(val url: String) {
+@@ -1218,6 +1472,6 @@ private sealed class MimetypeChain(val url: String) {
      class Unsupported(url: String) : MimetypeChain(url)
  
      companion object {
