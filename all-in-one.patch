@@ -1561,9 +1561,12 @@ index 1c37fbd..81df1d9 100644
      override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
          val channel = channelDao.get(channelId) ?: return null
          val relationId = channel.relationId ?: return null
-@@ -208,2 +229,8 @@
+@@ -206,7 +227,17 @@
+                                 .flatMap { playlistUrl ->
+                                     channelDao.getByPlaylistUrl(playlistUrl)
 -                                        .mapNotNull { channel ->
 -                                            channel.relationId?.takeIf(String::isNotBlank)
+-                                        }
 +                                        .flatMap { channel ->
 +                                            val relationId = channel.relationId
 +                                                ?.takeIf(String::isNotBlank)
@@ -1572,7 +1575,8 @@ index 1c37fbd..81df1d9 100644
 +                                            else listOfNotNull(channel.relationId, channel.title)
 +                                                .filter(String::isNotBlank)
 +                                                .map { normalizeEpgChannelKey(it) to relationId }
-@@ -212,1 +239,5 @@
++                                        }
+                                 }
 -                                .toSet()
 +                                .groupBy({ it.first }, { it.second })
 +                                .mapNotNull { (key, values) ->
