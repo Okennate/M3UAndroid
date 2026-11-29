@@ -1610,7 +1610,7 @@ index 1c37fbd..81df1d9 100644
 +        epgUrl: String,
 +        allowedChannelIds: Map<String, String>,
 +    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
-@@ -277,5 +308,17 @@
+@@ -278,5 +309,17 @@
 -                    .filter { programme ->
 -                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
 -                    }
@@ -1633,7 +1633,7 @@ index 1c37fbd..81df1d9 100644
 +                        runCatching {
 +                            source.toProgramme(epgUrl).copy(channelId = relationId)
 +                        }
-@@ -385,3 +428,10 @@
+@@ -376,3 +419,10 @@
  internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
  
 +/**
