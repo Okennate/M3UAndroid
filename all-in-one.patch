@@ -75,7 +75,7 @@ new file mode 100644
 index 0000000..14ed5f2
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
-@@ -0,0 +1,69 @@
+@@ -0,0 +0,69 @@
 +package com.m3u.smartphone.ui
 +
 +import androidx.compose.ui.geometry.Offset
@@ -448,7 +448,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  import androidx.compose.material3.surfaceColorAtElevation
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.Immutable
-@@ -75,6 +79,7 @@
+@@ -75,6 +77,7 @@
  import com.m3u.data.database.model.Programme
  import com.m3u.data.database.model.ProgrammeRange
  import com.m3u.data.service.MediaCommand
@@ -456,7 +456,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  import com.m3u.i18n.R.string
  import com.m3u.smartphone.TimeUtils.formatEOrSh
  import com.m3u.smartphone.TimeUtils.toEOrSh
-@@ -95,6 +100,7 @@
+@@ -95,6 +98,7 @@
  @Composable
  internal fun PlayerPanel(
      title: String,
@@ -464,7 +464,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
      playlistTitle: String,
      channelId: Int,
      isChannelsSupported: Boolean,
-@@ -144,6 +150,7 @@
+@@ -144,6 +148,7 @@
  
          PlayerPanelImpl(
              title = title,
@@ -472,7 +472,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
              playlistTitle = playlistTitle,
              channelId = channelId,
              isChannelsSupported = isChannelsSupported,
-@@ -244,7 +251,7 @@
+@@ -244,7 +249,7 @@
                                  val isReminderShowing = Clock.System.now()
                                      .toEpochMilliseconds() < currentProgramme.start
                                  if (isReminderShowing) {
@@ -481,7 +481,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
                                      IconButton(
                                          onClick = {
                                              if (inReminder) onCancelRemindProgramme(currentProgramme)
-@@ -296,6 +303,7 @@
+@@ -296,6 +301,7 @@
  @Composable
  fun PlayerPanelImpl(
      title: String,
@@ -489,7 +489,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
      playlistTitle: String,
      channelId: Int,
      isChannelsSupported: Boolean,
-@@ -330,15 +338,30 @@
+@@ -330,15 +336,30 @@
                  modifier = Modifier
                      .weight(1f)
              ) {
@@ -528,7 +528,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
                      maxLines = 1,
-@@ -359,26 +382,57 @@
+@@ -359,26 +380,57 @@
          }
  
  
@@ -628,7 +628,7 @@ new file mode 100644
 index 0000000..5453e15
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
-@@ -0,0 +1,55 @@
+@@ -0,0 +0,55 @@
 +package com.m3u.smartphone.ui.business.channel.components
 +
 +import androidx.compose.runtime.Composable
@@ -1158,7 +1158,7 @@ new file mode 100644
 index 0000000..020e53c
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
-@@ -0,0 +1,105 @@
+@@ -0,0 +0,105 @@
 +package com.m3u.core.foundation.architecture.preferences
 +
 +/**
@@ -1321,7 +1321,7 @@ new file mode 100644
 index 0000000..088a095
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
-@@ -0,0 +1,42 @@
+@@ -0,0 +0,42 @@
 +package com.m3u.core.foundation.architecture.preferences
 +
 +@Target(
@@ -2520,7 +2520,7 @@ index 64923da..fe878cb 100644
      private val channelPreferenceProvider = ChannelPreferenceProvider(
          directory = context.cacheDir.resolve("channel-preferences"),
          appVersion = publisher.versionCode
-@@ -211,6 +233,19 @@ class PlayerManagerImpl @Inject constructor(
+@@ -211,6 +236,19 @@ class PlayerManagerImpl @Inject constructor(
                  }
              }
          }
@@ -2540,7 +2540,7 @@ index 64923da..fe878cb 100644
          mainCoroutineScope.launch {
              while (true) {
                  ensureActive()
-@@ -224,6 +259,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -224,6 +262,7 @@ class PlayerManagerImpl @Inject constructor(
          command: MediaCommand,
          applyContinueWatching: Boolean
      ) {
@@ -2548,7 +2548,7 @@ index 64923da..fe878cb 100644
          val generation = providerSessionState.beginGeneration()
          playbackStateEvent.value = PlaybackStateEvent(
              generation = generation.value,
-@@ -299,7 +335,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -299,7 +338,7 @@ class PlayerManagerImpl @Inject constructor(
                  val licenseType = channel.licenseType.orEmpty()
                  val licenseKey = channel.licenseKey.orEmpty()
  
@@ -2557,7 +2557,7 @@ index 64923da..fe878cb 100644
                  if (!providerSessionState.isCurrent(generation)) return
  
                  val playlist = playlistRepository.get(channel.playlistUrl)
-@@ -355,6 +391,14 @@ class PlayerManagerImpl @Inject constructor(
+@@ -355,6 +394,14 @@ class PlayerManagerImpl @Inject constructor(
          if (!providerSessionState.isCurrent(generation)) return
          val rtmp: Boolean = Url(url).protocol.name == "rtmp"
          val tunneling = settings[PreferencesKeys.TUNNELING]
@@ -2572,7 +2572,7 @@ index 64923da..fe878cb 100644
  
          val mimeType = when (val chain = chain) {
              is MimetypeChain.Remembered -> chain.mimeType
-@@ -390,6 +434,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -390,6 +437,7 @@ class PlayerManagerImpl @Inject constructor(
                  requestHeaders = requestHeaders,
                  providerPlayback = providerPlayback,
                  providerPlaybackAllowsCrossOrigin = providerPlaybackAllowsCrossOrigin,
@@ -2580,7 +2580,7 @@ index 64923da..fe878cb 100644
              )
          }
          val extractorsFactory = DefaultExtractorsFactory().setTsExtractorFlags(
-@@ -397,12 +442,14 @@ class PlayerManagerImpl @Inject constructor(
+@@ -397,12 +445,14 @@ class PlayerManagerImpl @Inject constructor(
          )
          val mediaExtractor = MediaExtractorCompat(extractorsFactory, dataSourceFactory)
          val mediaSourceFactory = when (mimeType) {
@@ -2598,7 +2598,7 @@ index 64923da..fe878cb 100644
                  extractorsFactory
              )
  
-@@ -411,7 +458,14 @@ class PlayerManagerImpl @Inject constructor(
+@@ -411,7 +461,14 @@ class PlayerManagerImpl @Inject constructor(
                  .setForceUseRtpTcp(true)
                  .setSocketFactory(SSLs.TLSTrustAll.socketFactory)
  
@@ -2614,7 +2614,7 @@ index 64923da..fe878cb 100644
          }
          timber.d("media-source-factory: ${mediaSourceFactory::class.qualifiedName}")
          if (licenseType.isNotEmpty()) {
-@@ -449,7 +503,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -449,7 +506,7 @@ class PlayerManagerImpl @Inject constructor(
              .setUri(url)
              .setLiveConfiguration(
                  MediaItem.LiveConfiguration.Builder()
@@ -2623,7 +2623,7 @@ index 64923da..fe878cb 100644
                      .build()
              )
              .build()
-@@ -460,6 +514,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -460,6 +517,7 @@ class PlayerManagerImpl @Inject constructor(
              mediaSource = mediaSource,
              mediaExtractor = mediaExtractor,
              tunneling = tunneling,
@@ -2631,7 +2631,7 @@ index 64923da..fe878cb 100644
          ) ?: return
          mainCoroutineScope.launch {
              if (!providerSessionState.isCurrent(generation)) return@launch
-@@ -522,6 +577,10 @@ class PlayerManagerImpl @Inject constructor(
+@@ -522,6 +580,10 @@ class PlayerManagerImpl @Inject constructor(
      }
  
      private fun releasePlayer() {
@@ -2642,7 +2642,7 @@ index 64923da..fe878cb 100644
          synchronized(playerLifecycleLock) {
              extractor = null
              activeRequestHeaders = emptyMap()
-@@ -543,6 +602,59 @@ class PlayerManagerImpl @Inject constructor(
+@@ -543,6 +605,59 @@ class PlayerManagerImpl @Inject constructor(
              activePlayerGeneration = null
              player.value = null
          }
@@ -2702,7 +2702,7 @@ index 64923da..fe878cb 100644
      }
  
      override fun clearCache() {
-@@ -587,7 +699,10 @@ class PlayerManagerImpl @Inject constructor(
+@@ -587,7 +702,10 @@ class PlayerManagerImpl @Inject constructor(
  
      override suspend fun reloadThumbnail(channelUrl: String): Uri? {
          val channelPreference = getChannelPreference(channelUrl)
@@ -2714,7 +2714,7 @@ index 64923da..fe878cb 100644
      }
  
      private val thumbnailDir by lazy {
-@@ -598,41 +713,87 @@ class PlayerManagerImpl @Inject constructor(
+@@ -598,41 +716,87 @@ class PlayerManagerImpl @Inject constructor(
          }
      }
  
@@ -2825,7 +2825,7 @@ index 64923da..fe878cb 100644
          .setHandleAudioBecomingNoisy(true)
          .build()
          .apply {
-@@ -651,6 +812,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -651,6 +815,7 @@ class PlayerManagerImpl @Inject constructor(
          mediaSource: MediaSource,
          mediaExtractor: MediaExtractorCompat,
          tunneling: Boolean,
@@ -2833,7 +2833,7 @@ index 64923da..fe878cb 100644
      ): ExoPlayer? {
          var result: ExoPlayer? = null
          providerSessionState.runIfCurrent(generation) {
-@@ -660,6 +822,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -660,6 +825,7 @@ class PlayerManagerImpl @Inject constructor(
                      createPlayer(
                          mediaSourceFactory = mediaSourceFactory,
                          tunneling = tunneling,
@@ -2841,7 +2841,7 @@ index 64923da..fe878cb 100644
                          listener = listener,
                      ).also { createdPlayer ->
                          timber.d("player instance updated")
-@@ -706,20 +869,34 @@ class PlayerManagerImpl @Inject constructor(
+@@ -706,20 +872,34 @@ class PlayerManagerImpl @Inject constructor(
          Codecs.createRenderersFactory(context)
      }
  
@@ -2889,7 +2889,7 @@ index 64923da..fe878cb 100644
  
      private fun createHttpDataSourceFactory(
          url: String,
-@@ -727,8 +904,9 @@ class PlayerManagerImpl @Inject constructor(
+@@ -727,8 +907,9 @@ class PlayerManagerImpl @Inject constructor(
          requestHeaders: Map<String, String>,
          providerPlayback: Boolean,
          providerPlaybackAllowsCrossOrigin: Boolean,
@@ -2900,7 +2900,7 @@ index 64923da..fe878cb 100644
              providerOkHttpClient.withProviderPlaybackHeaders(
                  entryUrl = url,
                  headers = requestHeaders,
-@@ -737,6 +915,15 @@ class PlayerManagerImpl @Inject constructor(
+@@ -737,6 +918,15 @@ class PlayerManagerImpl @Inject constructor(
          } else {
              okHttpClient
          }
@@ -2916,7 +2916,7 @@ index 64923da..fe878cb 100644
          val upstream = OkHttpDataSource.Factory(client)
              .setUserAgent(userAgent)
          if (!providerPlayback) {
-@@ -780,6 +967,35 @@ class PlayerManagerImpl @Inject constructor(
+@@ -780,6 +970,35 @@ class PlayerManagerImpl @Inject constructor(
          }
      }
  
@@ -2952,7 +2952,7 @@ index 64923da..fe878cb 100644
      private fun handlePlayerErrorChanged(
          generation: Long,
          exception: PlaybackException?,
-@@ -844,6 +1060,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -844,6 +1063,7 @@ class PlayerManagerImpl @Inject constructor(
                          generation = generation,
                          reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                      )
@@ -2960,7 +2960,7 @@ index 64923da..fe878cb 100644
                  }
  
                  else -> {
-@@ -853,6 +1070,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -853,6 +1073,7 @@ class PlayerManagerImpl @Inject constructor(
                              generation = generation,
                              reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                          )
@@ -2968,7 +2968,7 @@ index 64923da..fe878cb 100644
                      }
                      playbackException.value = exception
                  }
-@@ -875,6 +1093,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -875,6 +1096,7 @@ class PlayerManagerImpl @Inject constructor(
      ) {
          providerSessionState.runIfCurrent(generation) {
              this.isPlaying.value = isPlaying
@@ -2976,7 +2976,7 @@ index 64923da..fe878cb 100644
          }
      }
  
-@@ -1198,6 +1417,41 @@ class PlayerManagerImpl @Inject constructor(
+@@ -1198,6 +1420,41 @@ class PlayerManagerImpl @Inject constructor(
      }
  }
  
@@ -3023,7 +3023,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,125 @@
+@@ -0,0 +0,125 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -3154,7 +3154,7 @@ new file mode 100644
 index 0000000..074e890
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
-@@ -0,0 +1,46 @@
+@@ -0,0 +0,46 @@
 +package com.m3u.data.service.internal
 +
 +import java.util.concurrent.ConcurrentHashMap
