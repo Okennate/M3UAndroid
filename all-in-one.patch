@@ -1574,7 +1574,7 @@ index 1c37fbd..81df1d9 100644
 +                                            else listOfNotNull(channel.relationId, channel.title)
 +                                                .filter(String::isNotBlank)
 +                                                .map { normalizeEpgChannelKey(it) to relationId }
-                                        }
+                                         }
 -                                }
 -                                .toSet()
 +                                }
