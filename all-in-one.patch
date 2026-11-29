@@ -433,7 +433,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 index 5b8c07a..07e70eb 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
-@@ -1,562 +1,585 @@
+@@ -1,562 +1,628 @@
 -package com.m3u.smartphone.ui.business.channel.components
 -
 -import androidx.compose.animation.AnimatedVisibility
@@ -1380,26 +1380,69 @@ index 5b8c07a..07e70eb 100644
 +        }
 +
 +
-+        if (isChannelsSupported) {
-+            ChannelGallery(
-+                // TODO
-+                value = ChannelGalleryValue.PagingChannel(channels, channelId),
-+                isPanelExpanded = isPanelExpanded,
-+                vertical = !isProgrammeSupported
-+            )
-+        }
++        if (isChannelsSupported && isProgrammeSupported) {
++            val pagerState = rememberPagerState(pageCount = { 2 })
++            val coroutineScope = rememberCoroutineScope()
 +
-+        if (isProgrammeSupported) {
-+            ProgramGuide(
-+                isPanelExpanded = isPanelExpanded,
-+                programmes = programmes,
-+                range = programmeRange,
-+                programmeReminderIds = programmeReminderIds,
-+                onProgrammePressed = onProgrammePressed,
++            TabRow(selectedTabIndex = pagerState.currentPage) {
++                Tab(
++                    selected = pagerState.currentPage == 0,
++                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
++                    text = { Text("Channels") }
++                )
++                Tab(
++                    selected = pagerState.currentPage == 1,
++                    onClick = { coroutineScope.launch { pagerState.animateScrollToPage(1) } },
++                    text = { Text("TV Guide") }
++                )
++            }
++
++            HorizontalPager(
++                state = pagerState,
 +                modifier = Modifier
 +                    .fillMaxWidth()
 +                    .weight(1f)
-+            )
++            ) { page ->
++                if (page == 0) {
++                    ChannelGallery(
++                        value = ChannelGalleryValue.PagingChannel(channels, channelId),
++                        isPanelExpanded = isPanelExpanded,
++                        vertical = true,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                } else {
++                    ProgramGuide(
++                        isPanelExpanded = isPanelExpanded,
++                        programmes = programmes,
++                        range = programmeRange,
++                        programmeReminderIds = programmeReminderIds,
++                        onProgrammePressed = onProgrammePressed,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                }
++            }
++        } else {
++            if (isChannelsSupported) {
++                ChannelGallery(
++                    value = ChannelGalleryValue.PagingChannel(channels, channelId),
++                    isPanelExpanded = isPanelExpanded,
++                    vertical = true,
++                    modifier = Modifier.fillMaxWidth().weight(1f)
++                )
++            }
++
++            if (isProgrammeSupported) {
++                ProgramGuide(
++                    isPanelExpanded = isPanelExpanded,
++                    programmes = programmes,
++                    range = programmeRange,
++                    programmeReminderIds = programmeReminderIds,
++                    onProgrammePressed = onProgrammePressed,
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .weight(1f)
++                )
++            }
 +        }
 +    }
 +}
