@@ -527,7 +527,7 @@ index 5b8c07a..07e70eb 100644
                  Text(
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
-@@ -362,21 +381,64 @@
+@@ -362,21 +377,64 @@
 -        if (isChannelsSupported) {
 -            ChannelGallery(
 -                // TODO
