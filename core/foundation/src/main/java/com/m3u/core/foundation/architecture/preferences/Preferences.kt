@@ -154,7 +154,7 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
     put(PreferencesKeys.PLAYLIST_STRATEGY, PlaylistStrategy.ALL)
     put(PreferencesKeys.ROW_COUNT, 1)
     put(PreferencesKeys.CONNECT_TIMEOUT, ConnectTimeout.SHORT)
-    put(PreferencesKeys.GOD_MODE, false)
+    put(PreferencesKeys.GOD_MODE, true)
     put(PreferencesKeys.CLIP_MODE, ClipMode.ADAPTIVE)
     put(PreferencesKeys.AUTO_REFRESH_CHANNELS, false)
     put(PreferencesKeys.FULL_INFO_PLAYER, false)
@@ -183,7 +183,7 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
     put(PreferencesKeys.REMOTE_CONTROL, false)
     put(PreferencesKeys.SLIDER, false)
     put(PreferencesKeys.ALWAYS_SHOW_REPLAY, false)
-    put(PreferencesKeys.PLAYER_PANEL, true)
+    put(PreferencesKeys.PLAYER_PANEL, false)
     put(PreferencesKeys.COMPACT_DIMENSION, true)
     put(PreferencesKeys.EXTERNAL_EXTENSIONS, false)
 }
