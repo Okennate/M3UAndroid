@@ -1338,7 +1338,7 @@ index 2f60fb6..6d49aaa 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 @@ -157,7 +157,6 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
-     put(PreferencesKeys.GOD_MODE, false)
+     put(PreferencesKeys.GOD_MODE, true)
      put(PreferencesKeys.CLIP_MODE, ClipMode.ADAPTIVE)
      put(PreferencesKeys.AUTO_REFRESH_CHANNELS, false)
 -    put(PreferencesKeys.FULL_INFO_PLAYER, false)
@@ -1355,8 +1355,8 @@ index 2f60fb6..6d49aaa 100644
      put(PreferencesKeys.THEME_STYLE, ThemePreference.DEFAULT.style)
      put(PreferencesKeys.THEME_PRESET_ID, ThemePreference.DEFAULT.presetId)
      put(PreferencesKeys.TUNNELING, false)
-+    put(PreferencesKeys.VIDEO_QUALITY, VideoQuality.P240)
-+    put(PreferencesKeys.BUFFER_SIZE, BufferSize.NORMAL)
++    put(PreferencesKeys.VIDEO_QUALITY, VideoQuality.LOWEST)
++    put(PreferencesKeys.BUFFER_SIZE, BufferSize.LARGE)
 +    put(PreferencesKeys.NETWORK_TIMEOUT, NetworkTimeout.DEFAULT)
 +    put(PreferencesKeys.RETRY_COUNT, RetryCount.DEFAULT)
 +    put(PreferencesKeys.LIVE_DELAY, LiveDelay.DEFAULT)
