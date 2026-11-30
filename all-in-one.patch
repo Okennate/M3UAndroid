@@ -75,7 +75,7 @@ new file mode 100644
 index 0000000..14ed5f2
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
-@@ -0,0 +0,69 @@
+@@ -0,0 +1,69 @@
 +package com.m3u.smartphone.ui
 +
 +import androidx.compose.ui.geometry.Offset
@@ -268,10 +268,18 @@ index d49035f..485380b 100644
                      if (playStateDisplayText.isNotEmpty()
                          || exceptionDisplayText.isNotEmpty()
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-index 8af5bef..54b822f 100644
+index 8af5bef..101530c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
+@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.compose.animation.core.animateDpAsState
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.rounded.VolumeDown
+@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
  import androidx.compose.ui.unit.takeOrElse
  import androidx.compose.ui.util.fastRoundToInt
  import androidx.core.net.toUri
@@ -279,7 +287,15 @@ index 8af5bef..54b822f 100644
  import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
  import androidx.lifecycle.compose.LifecycleResumeEffect
  import androidx.lifecycle.compose.collectAsStateWithLifecycle
-@@ -59,6 +60,7 @@ import com.m3u.smartphone.ui.business.channel.components.FormatsBottomSheet
+@@ -46,6 +48,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
+ import com.google.accompanist.permissions.rememberPermissionState
+ import com.m3u.business.channel.ChannelViewModel
+ import com.m3u.business.channel.PlayerState
++import com.m3u.core.foundation.architecture.preferences.ClipMode
+ import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
+ import com.m3u.core.foundation.architecture.preferences.preferenceOf
+ import com.m3u.core.foundation.util.basic.isNotEmpty
+@@ -59,6 +62,7 @@ import com.m3u.smartphone.ui.business.channel.components.FormatsBottomSheet
  import com.m3u.smartphone.ui.business.channel.components.Paddings
  import com.m3u.smartphone.ui.business.channel.components.MaskGestureValuePanel
  import com.m3u.smartphone.ui.business.channel.components.PlayerPanel
@@ -287,7 +303,7 @@ index 8af5bef..54b822f 100644
  import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
  import com.m3u.smartphone.ui.common.helper.LocalHelper
  import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
-@@ -97,6 +99,8 @@ fun ChannelRoute(
+@@ -97,6 +101,8 @@ fun ChannelRoute(
          rememberPermissionState(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
  
      val playerState: PlayerState by viewModel.playerState.collectAsStateWithLifecycle()
@@ -296,7 +312,7 @@ index 8af5bef..54b822f 100644
      val channel by viewModel.channel.collectAsStateWithLifecycle()
      val adjacentChannels by viewModel.adjacentChannels.collectAsStateWithLifecycle()
      val playlist by viewModel.playlist.collectAsStateWithLifecycle()
-@@ -106,6 +110,8 @@ fun ChannelRoute(
+@@ -106,6 +112,8 @@ fun ChannelRoute(
  
      val tracks by viewModel.tracks.collectAsStateWithLifecycle(emptyMap())
      val selectedFormats by viewModel.currentTracks.collectAsStateWithLifecycle(emptyMap())
@@ -305,7 +321,7 @@ index 8af5bef..54b822f 100644
  
      val volume by viewModel.volume.collectAsStateWithLifecycle()
      val isSeriesPlaylist by viewModel.isSeriesPlaylist.collectAsStateWithLifecycle(false)
-@@ -275,6 +281,7 @@ fun ChannelRoute(
+@@ -275,6 +283,7 @@ fun ChannelRoute(
          panel = {
              PlayerPanel(
                  title = channel?.title.orEmpty(),
@@ -313,7 +329,7 @@ index 8af5bef..54b822f 100644
                  playlistTitle = playlist?.title.orEmpty(),
                  channelId = channel?.id ?: -1,
                  isPanelExpanded = isPanelExpanded,
-@@ -320,6 +327,23 @@ fun ChannelRoute(
+@@ -320,6 +329,23 @@ fun ChannelRoute(
                  channel = channel,
                  supportsDirectSharing = supportsDirectSharing,
                  hasTrack = tracks.isNotEmpty(),
@@ -337,7 +353,7 @@ index 8af5bef..54b822f 100644
                  isPanelExpanded = isPanelExpanded,
                  brightness = brightness,
                  onBrightness = { brightness = it },
-@@ -393,6 +417,11 @@ private fun ChannelPlayer(
+@@ -393,6 +419,11 @@ private fun ChannelPlayer(
      adjacentChannels: AdjacentChannels?,
      isSeriesPlaylist: Boolean,
      hasTrack: Boolean,
@@ -349,7 +365,27 @@ index 8af5bef..54b822f 100644
      isPanelExpanded: Boolean,
      brightness: Float,
      volume: Float,
-@@ -496,6 +525,11 @@ private fun ChannelPlayer(
+@@ -437,14 +468,17 @@ private fun ChannelPlayer(
+         }
+     }
+     Box(modifier) {
++        // In landscape with the panel closed, stretch the video to fill the whole screen so
++        // nothing is cropped (the picture may be slightly distorted).
++        val fillScreen = !useVertical && !isPanelExpanded
+         val state = rememberPlayerState(
+             player = playerState.player,
+-            clipMode = clipMode
++            clipMode = if (fillScreen) ClipMode.STRETCHED else clipMode
+         )
+         Player(
+             state = state,
+             modifier = Modifier
+-                .fillMaxWidth()
++                .then(if (fillScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                 .align { size: IntSize, space: IntSize, _ ->
+                     onAlignment(size, space)
+                 }
+@@ -496,6 +530,11 @@ private fun ChannelPlayer(
              supportsDirectSharing = supportsDirectSharing,
              useVertical = useVertical,
              hasTrack = hasTrack,
@@ -430,9 +466,10 @@ index 1779679..57610fa 100644
      }
  
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
+index 5b8c07a..4bc735c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
  import androidx.compose.foundation.lazy.LazyListScope
  import androidx.compose.foundation.lazy.LazyListState
  import androidx.compose.foundation.lazy.LazyRow
@@ -441,7 +478,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  import androidx.compose.foundation.lazy.items
  import androidx.compose.foundation.lazy.rememberLazyListState
  import androidx.compose.foundation.rememberScrollState
-@@ -75,6 +77,7 @@
+@@ -75,6 +77,7 @@ import com.m3u.data.database.model.Episode
  import com.m3u.data.database.model.Programme
  import com.m3u.data.database.model.ProgrammeRange
  import com.m3u.data.service.MediaCommand
@@ -449,7 +486,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  import com.m3u.i18n.R.string
  import com.m3u.smartphone.TimeUtils.formatEOrSh
  import com.m3u.smartphone.TimeUtils.toEOrSh
-@@ -95,6 +98,7 @@
+@@ -95,6 +98,7 @@ import androidx.compose.ui.graphics.Color
  @Composable
  internal fun PlayerPanel(
      title: String,
@@ -457,7 +494,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
      playlistTitle: String,
      channelId: Int,
      isChannelsSupported: Boolean,
-@@ -144,6 +148,7 @@
+@@ -144,6 +148,7 @@ internal fun PlayerPanel(
  
          PlayerPanelImpl(
              title = title,
@@ -465,16 +502,16 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
              playlistTitle = playlistTitle,
              channelId = channelId,
              isChannelsSupported = isChannelsSupported,
-@@ -244,7 +249,7 @@
+@@ -244,7 +249,7 @@ internal fun PlayerPanel(
                                  val isReminderShowing = Clock.System.now()
                                      .toEpochMilliseconds() < currentProgramme.start
                                  if (isReminderShowing) {
-+                                    val inReminder = ProgrammeReminder.keyOf(currentProgramme) in programmeReminderIds
 -                                    val inReminder = currentProgramme.id in programmeReminderIds
++                                    val inReminder = ProgrammeReminder.keyOf(currentProgramme) in programmeReminderIds
                                      IconButton(
                                          onClick = {
                                              if (inReminder) onCancelRemindProgramme(currentProgramme)
-@@ -296,6 +301,7 @@
+@@ -296,6 +301,7 @@ internal fun PlayerPanel(
  @Composable
  fun PlayerPanelImpl(
      title: String,
@@ -482,10 +519,18 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
      playlistTitle: String,
      channelId: Int,
      isChannelsSupported: Boolean,
-@@ -330,15 +336,30 @@
+@@ -330,14 +336,29 @@ fun PlayerPanelImpl(
                  modifier = Modifier
                      .weight(1f)
              ) {
+-                Text(
+-                    text = title.trim(),
+-                    style = MaterialTheme.typography.titleMedium,
+-                    fontWeight = FontWeight.ExtraBold,
+-                    maxLines = 1,
+-                    overflow = TextOverflow.Ellipsis,
+-                    modifier = Modifier.basicMarquee()
+-                )
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    Text(
 +                        text = title.trim(),
@@ -510,25 +555,12 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 +                    }
 +                }
                  Text(
--                    text = title.trim(),
--                    style = MaterialTheme.typography.titleMedium,
--                    fontWeight = FontWeight.ExtraBold,
--                    maxLines = 1,
--                    overflow = TextOverflow.Ellipsis,
--                    modifier = Modifier.basicMarquee()
--                )
--                Text(
                      text = playlistTitle.trim(),
                      style = MaterialTheme.typography.labelMedium,
-                     maxLines = 1,
-@@ -359,26 +380,57 @@
+@@ -359,26 +380,57 @@ fun PlayerPanelImpl(
          }
  
  
-+        if (isChannelsSupported && isProgrammeSupported) {
-+            val pagerState = rememberPagerState(pageCount = { 2 })
-+            val coroutineScope = rememberCoroutineScope()
-+
 -        if (isChannelsSupported) {
 -            ChannelGallery(
 -                // TODO
@@ -537,9 +569,10 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 -                vertical = !isProgrammeSupported
 -            )
 -        }
++        if (isChannelsSupported && isProgrammeSupported) {
++            val pagerState = rememberPagerState(pageCount = { 2 })
++            val coroutineScope = rememberCoroutineScope()
  
-+            HorizontalPager(
-+                state = pagerState,
 -        if (isProgrammeSupported) {
 -            ProgramGuide(
 -                isPanelExpanded = isPanelExpanded,
@@ -547,9 +580,13 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 -                range = programmeRange,
 -                programmeReminderIds = programmeReminderIds,
 -                onProgrammePressed = onProgrammePressed,
++
++            HorizontalPager(
++                state = pagerState,
                  modifier = Modifier
                      .fillMaxWidth()
                      .weight(1f)
+-            )
 +            ) { page ->
 +                if (page == 0) {
 +                    ChannelGallery(
@@ -591,7 +628,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 +                        .weight(1f)
 +                )
 +            }
--            )
          }
      }
  }
@@ -621,7 +657,7 @@ new file mode 100644
 index 0000000..5453e15
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
-@@ -0,0 +0,55 @@
+@@ -0,0 +1,55 @@
 +package com.m3u.smartphone.ui.business.channel.components
 +
 +import androidx.compose.runtime.Composable
@@ -986,18 +1022,33 @@ index 80a6801..7dfa62b 100644
  
  fun Typography.withFontFamily(
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
-index 20362fa..55d8eca 100644
+index 20362fa..4fab71a 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
-@@ -13,6 +13,7 @@ import androidx.compose.ui.viewinterop.AndroidView
+@@ -1,6 +1,8 @@
+ package com.m3u.smartphone.ui.material.components
+ 
++import android.graphics.Color
+ import android.view.Surface
++import android.view.accessibility.CaptioningManager
+ import androidx.annotation.OptIn
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.Immutable
+@@ -13,9 +15,13 @@ import androidx.compose.ui.viewinterop.AndroidView
  import androidx.media3.common.Player
  import androidx.media3.common.util.UnstableApi
  import androidx.media3.ui.AspectRatioFrameLayout
 +import androidx.media3.ui.CaptionStyleCompat
  import androidx.media3.ui.PlayerView
++import androidx.media3.ui.SubtitleView
  import com.m3u.core.foundation.architecture.preferences.ClipMode
  
-@@ -29,7 +30,7 @@ data class PlayerState(
++private const val SUBTITLE_SIZE_FACTOR = 0.85f
++
+ @Immutable
+ data class PlayerState(
+     val player: Player?,
+@@ -29,7 +35,7 @@ data class PlayerState(
  fun rememberPlayerState(
      player: Player?,
      @ClipMode clipMode: Int = ClipMode.ADAPTIVE,
@@ -1006,23 +1057,33 @@ index 20362fa..55d8eca 100644
  ): PlayerState {
      return remember(
          player,
-@@ -60,6 +61,21 @@ fun Player(
+@@ -60,6 +66,31 @@ fun Player(
              PlayerView(context).apply {
                  useController = false
                  videoSurfaceView
 +                subtitleView?.apply {
-+                    // Ignore backgrounds baked into the subtitle file (SSA/ASS, WebVTT, ...)
-+                    // and draw plain white text with a dark outline, no box behind it.
++                    // Ignore backgrounds/styles baked into the subtitle file (SSA/ASS, WebVTT, ...).
++                    // Plain white text in the system caption font: no shadow, outline or box.
++                    val captioningManager =
++                        context.getSystemService(CaptioningManager::class.java)
++                    val systemTypeface = captioningManager
++                        ?.let { CaptionStyleCompat.createFromCaptionStyle(it.userStyle) }
++                        ?.typeface
++                    val fontScale = captioningManager?.fontScale ?: 1f
 +                    setApplyEmbeddedStyles(false)
++                    setApplyEmbeddedFontSizes(false)
 +                    setStyle(
 +                        CaptionStyleCompat(
-+                            android.graphics.Color.WHITE,
-+                            android.graphics.Color.TRANSPARENT,
-+                            android.graphics.Color.TRANSPARENT,
-+                            CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-+                            android.graphics.Color.BLACK,
-+                            null
++                            Color.WHITE,
++                            Color.TRANSPARENT,
++                            Color.TRANSPARENT,
++                            CaptionStyleCompat.EDGE_TYPE_NONE,
++                            Color.TRANSPARENT,
++                            systemTypeface
 +                        )
++                    )
++                    setFractionalTextSize(
++                        SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * fontScale * SUBTITLE_SIZE_FACTOR
 +                    )
 +                }
              }
@@ -1151,7 +1212,7 @@ new file mode 100644
 index 0000000..020e53c
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
-@@ -0,0 +0,105 @@
+@@ -0,0 +1,105 @@
 +package com.m3u.core.foundation.architecture.preferences
 +
 +/**
@@ -1314,7 +1375,7 @@ new file mode 100644
 index 0000000..088a095
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
-@@ -0,0 +0,42 @@
+@@ -0,0 +1,42 @@
 +package com.m3u.core.foundation.architecture.preferences
 +
 +@Target(
@@ -1387,78 +1448,34 @@ index 7e8d2e6..2a8a053 100644
      suspend fun getMaxEndByEpgUrl(epgUrl: String): Long?
  
 diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
-index 73c8c11..0000000 100644
+index 73c8c11..ffab430 100644
 --- a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
 +++ b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
-@@ -1,48 +1,76 @@
--package com.m3u.data.parser.epg
--
--import com.m3u.data.database.model.Programme
+@@ -1,8 +1,8 @@
+ package com.m3u.data.parser.epg
+ 
+ import com.m3u.data.database.model.Programme
 -import java.time.ZonedDateTime
 -import java.time.format.DateTimeFormatterBuilder
--
--data class EpgProgramme(
--    val channel: String,
--    // use [readEpochMilliseconds]
--    val start: String? = null,
--    // use [readEpochMilliseconds]
--    val stop: String? = null,
--    val title: String? = null,
--    val desc: String? = null,
--    val icon: String? = null,
++import java.time.LocalDateTime
++import java.time.ZoneOffset
+ 
+ data class EpgProgramme(
+     val channel: String,
+@@ -13,20 +13,48 @@ data class EpgProgramme(
+     val title: String? = null,
+     val desc: String? = null,
+     val icon: String? = null,
 -    val categories: List<String>
--) {
--    companion object {
++    val categories: List<String>,
++    // XMLTV display names support playlists that do not provide tvg-id.
++    val channelNames: List<String> = emptyList()
+ ) {
+     companion object {
 -        fun readEpochMilliseconds(time: String): Long = ZonedDateTime
 -            .parse(time, EPG_DATE_TIME_FORMATTER)
 -            .toInstant()
 -            .toEpochMilli()
--
--        private val EPG_DATE_TIME_FORMATTER = DateTimeFormatterBuilder()
--            .appendPattern("yyyyMMddHHmmss")
--            .optionalStart()
--            .appendPattern(" Z")
--            .optionalEnd()
--            .toFormatter()
--    }
--}
--
--fun EpgProgramme.toProgramme(
--    epgUrl: String
--): Programme = Programme(
--    epgUrl = epgUrl,
--    start = start?.let {
--        EpgProgramme.readEpochMilliseconds(it)
--    } ?: 0L,
--    end = stop?.let {
--        EpgProgramme.readEpochMilliseconds(it)
--    } ?: 0L,
--    title = title.orEmpty(),
--    description = desc.orEmpty(),
--    icon = icon,
--    categories = categories,
--    channelId = channel
--)
-+package com.m3u.data.parser.epg
-+
-+import com.m3u.data.database.model.Programme
-+import java.time.LocalDateTime
-+import java.time.ZoneOffset
-+
-+data class EpgProgramme(
-+    val channel: String,
-+    // use [readEpochMilliseconds]
-+    val start: String? = null,
-+    // use [readEpochMilliseconds]
-+    val stop: String? = null,
-+    val title: String? = null,
-+    val desc: String? = null,
-+    val icon: String? = null,
-+    val categories: List<String>,
-+    // XMLTV display names support playlists that do not provide tvg-id.
-+    val channelNames: List<String> = emptyList()
-+) {
-+    companion object {
 +        /**
 +         * Parses XMLTV timestamps with optional date/time components and timezone offsets.
 +         * When the offset is omitted, UTC is assumed.
@@ -1469,7 +1486,13 @@ index 73c8c11..0000000 100644
 +            val groups = match.groupValues
 +            fun part(index: Int, default: Int): Int =
 +                groups[index].takeIf(String::isNotEmpty)?.toInt() ?: default
-+
+ 
+-        private val EPG_DATE_TIME_FORMATTER = DateTimeFormatterBuilder()
+-            .appendPattern("yyyyMMddHHmmss")
+-            .optionalStart()
+-            .appendPattern(" Z")
+-            .optionalEnd()
+-            .toFormatter()
 +            val offset = if (groups[8].isEmpty()) {
 +                ZoneOffset.UTC
 +            } else {
@@ -1496,25 +1519,72 @@ index 73c8c11..0000000 100644
 +            """^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?\s*(?:(Z|UTC|GMT)|([+-])(\d{2}):?(\d{2}))?$""",
 +            RegexOption.IGNORE_CASE
 +        )
+     }
+ }
+ 
+diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
+index 329e070..45807da 100644
+--- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
++++ b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
+@@ -29,16 +29,23 @@ internal class EpgParserImpl @Inject constructor() : EpgParser {
+             throw XmlPullParserException("Expected XMLTV <tv> root element")
+         }
+ 
++        val channelNamesById = mutableMapOf<String, List<String>>()
+         var finished = false
+         while (!finished) {
+             when (parser.next()) {
+                 XmlPullParser.START_TAG -> {
+-                    if (parser.name == "programme") {
+-                        // Structural XML errors fail the source rather than
+-                        // committing a partially parsed replacement.
+-                        send(parser.readProgramme())
+-                    } else {
+-                        parser.skip()
++                    when (parser.name) {
++                        "channel" -> {
++                            val (id, names) = parser.readChannel()
++                            if (id.isNotBlank()) channelNamesById[id] = names
++                        }
++                        "programme" -> {
++                            // Structural XML errors fail the source rather than committing a
++                            // partially parsed replacement.
++                            val programme = parser.readProgramme()
++                            send(programme.copy(channelNames = channelNamesById[programme.channel].orEmpty()))
++                        }
++                        else -> parser.skip()
+                     }
+                 }
+ 
+@@ -60,6 +67,28 @@ internal class EpgParserImpl @Inject constructor() : EpgParser {
+         }
+     }.flowOn(Dispatchers.Default)
+ 
++    private fun XmlPullParser.readChannel(): Pair<String, List<String>> {
++        require(XmlPullParser.START_TAG, null, "channel")
++        val id = getAttributeValue(null, "id").orEmpty()
++        val displayNames = mutableListOf<String>()
++        var finished = false
++        while (!finished) {
++            when (next()) {
++                XmlPullParser.START_TAG -> {
++                    if (name == "display-name") {
++                        readTextElement("display-name")?.let(displayNames::add)
++                    } else {
++                        skip()
++                    }
++                }
++                XmlPullParser.END_TAG -> if (name == "channel") finished = true
++                XmlPullParser.END_DOCUMENT ->
++                    throw XmlPullParserException("Unexpected end inside XMLTV channel")
++            }
++        }
++        return id to displayNames
 +    }
-+}
 +
-+fun EpgProgramme.toProgramme(
-+    epgUrl: String
-+): Programme = Programme(
-+    epgUrl = epgUrl,
-+    start = start?.let {
-+        EpgProgramme.readEpochMilliseconds(it)
-+    } ?: 0L,
-+    end = stop?.let {
-+        EpgProgramme.readEpochMilliseconds(it)
-+    } ?: 0L,
-+    title = title.orEmpty(),
-+    description = desc.orEmpty(),
-+    icon = icon,
-+    categories = categories,
-+    channelId = channel
-+)
+     private fun XmlPullParser.readProgramme(): EpgProgramme {
+         require(XmlPullParser.START_TAG, null, "programme")
+         val start = getAttributeValue(null, "start")
 diff --git a/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt b/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt
 index 914009b..3fc8e83 100644
 --- a/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt
@@ -1571,495 +1641,44 @@ index 0dbc0b6..2e0e696 100644
      suspend fun getProgrammesCurrently(playlistUrl: String): Map<String, Programme>
  }
 diff --git a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
-index 1c37fbd..0000000 100644
+index 1c37fbd..a7e11d7 100644
 --- a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
 +++ b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
-@@ -1,387 +1,437 @@
--package com.m3u.data.repository.programme
--
--import android.content.Context
--import androidx.paging.Pager
--import androidx.paging.PagingConfig
--import androidx.paging.PagingData
--import androidx.room.withTransaction
--import com.m3u.core.foundation.util.basic.letIf
--import com.m3u.data.api.OkhttpClient
--import com.m3u.data.database.M3UDatabase
--import com.m3u.data.database.dao.ChannelDao
--import com.m3u.data.database.dao.PlaylistDao
--import com.m3u.data.database.dao.ProgrammeDao
--import com.m3u.data.database.model.Programme
--import com.m3u.data.database.model.ProgrammeRange
--import com.m3u.data.database.model.epgUrlsOrXtreamXmlUrl
--import com.m3u.data.parser.epg.EpgParser
--import com.m3u.data.parser.epg.EpgProgramme
--import com.m3u.data.parser.epg.toProgramme
--import com.m3u.data.repository.BoundedJsonlRecordStaging
--import com.m3u.data.repository.playlist.EpgDataMaintenanceCoordinator
--import com.m3u.data.repository.playlist.PlaylistDataMaintenanceCoordinator
--import dagger.hilt.android.qualifiers.ApplicationContext
--import java.io.File
--import java.io.IOException
--import java.security.MessageDigest
--import java.util.concurrent.atomic.AtomicInteger
--import java.util.zip.GZIPInputStream
--import javax.inject.Inject
--import kotlinx.coroutines.CancellationException
--import kotlinx.coroutines.Dispatchers
--import kotlinx.coroutines.async
--import kotlinx.coroutines.awaitAll
--import kotlinx.coroutines.currentCoroutineContext
--import kotlinx.coroutines.ensureActive
--import kotlinx.coroutines.flow.Flow
--import kotlinx.coroutines.flow.MutableStateFlow
--import kotlinx.coroutines.flow.channelFlow
--import kotlinx.coroutines.flow.filter
--import kotlinx.coroutines.flow.filterNot
--import kotlinx.coroutines.flow.flatMapLatest
--import kotlinx.coroutines.flow.flowOf
--import kotlinx.coroutines.flow.flowOn
--import kotlinx.coroutines.flow.map
--import kotlinx.coroutines.flow.mapNotNull
--import kotlinx.coroutines.flow.update
--import kotlinx.coroutines.withContext
--import kotlinx.serialization.json.Json
--import okhttp3.OkHttpClient
--import okhttp3.Request
--import timber.log.Timber
--import kotlin.time.Clock
--import kotlin.time.Duration.Companion.days
--
--internal class ProgrammeRepositoryImpl @Inject constructor(
--    private val database: M3UDatabase,
--    private val playlistDao: PlaylistDao,
--    private val channelDao: ChannelDao,
--    private val programmeDao: ProgrammeDao,
--    private val epgParser: EpgParser,
--    @OkhttpClient(true) private val okHttpClient: OkHttpClient,
--    @ApplicationContext private val context: Context,
--) : ProgrammeRepository {
--    private val timber = Timber.tag("ProgrammeRepositoryImpl")
--    private val refreshCache by lazy {
--        context.getSharedPreferences(EPG_REFRESH_CACHE, Context.MODE_PRIVATE)
--    }
--    override val refreshingEpgUrls = MutableStateFlow<List<String>>(emptyList())
--
--    override fun pagingProgrammes(
--        playlistUrl: String,
--        relationId: String
+@@ -36,6 +36,7 @@ import kotlinx.coroutines.ensureActive
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.channelFlow
++import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.filter
+ import kotlinx.coroutines.flow.filterNot
+ import kotlinx.coroutines.flow.flatMapLatest
+@@ -70,10 +71,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+     override fun pagingProgrammes(
+         playlistUrl: String,
+         relationId: String
 -    ): Flow<PagingData<Programme>> = playlistDao
 -        .observeByUrl(playlistUrl)
 -        .map { playlist -> playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList() }
 -        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
--        .flatMapLatest { epgUrl ->
--            Pager(PagingConfig(15)) { programmeDao.pagingProgrammes(epgUrl, relationId) }.flow
--        }
--
--    override fun observeProgrammeRange(
--        playlistUrl: String,
--        relationId: String
++    ): Flow<PagingData<Programme>> = observeValidEpgUrl(playlistUrl, relationId)
+         .flatMapLatest { epgUrl ->
+             Pager(PagingConfig(15)) { programmeDao.pagingProgrammes(epgUrl, relationId) }.flow
+         }
+@@ -81,9 +79,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+     override fun observeProgrammeRange(
+         playlistUrl: String,
+         relationId: String
 -    ): Flow<ProgrammeRange> = playlistDao.observeByUrl(playlistUrl)
 -        .map { playlist -> playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList() }
 -        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
--        .flatMapLatest { epgUrl ->
--            epgUrl ?: return@flatMapLatest flowOf()
--            programmeDao
--                .observeProgrammeRange(epgUrl, relationId)
--                .filterNot { (start, end) -> start == 0L || end == 0L }
--        }
--
--    override fun observeProgrammeRange(playlistUrl: String): Flow<ProgrammeRange> =
--        playlistDao.observeByUrl(playlistUrl)
--            .map { playlist ->
--                playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList()
--            }
--            .flatMapLatest { epgUrls ->
--                programmeDao.observeProgrammeRange(epgUrls)
--            }
--
--    private val defaultProgrammeRange: ProgrammeRange
--        get() = with(Clock.System.now()) {
--            ProgrammeRange(
--                this.minus(1.days).toEpochMilliseconds(),
--                this.plus(1.days).toEpochMilliseconds()
--            )
--        }
--
--    override fun checkOrRefreshProgrammesOrThrow(
--        vararg playlistUrls: String,
--        ignoreCache: Boolean
--    ): Flow<Int> = channelFlow {
--        PlaylistDataMaintenanceCoordinator.withExclusive {
--            val ownerPlaylistUrls = playlistUrls.toList()
--            val epgUrls = ownerPlaylistUrls.flatMap { playlistUrl ->
--                val playlist = playlistDao.get(playlistUrl) ?: return@flatMap emptyList()
--                playlist.epgUrlsOrXtreamXmlUrl()
--            }
--                .toSet()
--                .toList()
--            checkOrRefreshProgrammesOrThrowImpl(
--                ownerPlaylistUrls = ownerPlaylistUrls,
--                epgUrls = epgUrls,
--                ignoreCache = ignoreCache,
--                onProgramme = { count -> send(count) },
--            ).collect {}
--        }
--    }
--
--    override suspend fun getById(id: Int): Programme? = programmeDao.getById(id)
--
--    override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
--        val channel = channelDao.get(channelId) ?: return null
--        val relationId = channel.relationId ?: return null
--        val playlist = playlistDao.get(channel.playlistUrl) ?: return null
--
--        val epgUrls = playlist.epgUrlsOrXtreamXmlUrl()
--        if (epgUrls.isEmpty()) return null
--
--        val time = Clock.System.now().toEpochMilliseconds()
--        return programmeDao.getCurrentByEpgUrlsAndRelationId(
--            epgUrls = epgUrls,
--            relationId = relationId,
--            time = time
--        )
--    }
--
--    override suspend fun getProgrammesCurrently(playlistUrl: String): Map<String, Programme> {
--        val playlist = playlistDao.get(playlistUrl) ?: return emptyMap()
--        val epgUrls = playlist.epgUrlsOrXtreamXmlUrl()
--        if (epgUrls.isEmpty()) return emptyMap()
--
--        val time = Clock.System.now().toEpochMilliseconds()
--        return programmeDao.getCurrentByPlaylistUrlAndEpgUrls(
--            playlistUrl = playlistUrl,
--            epgUrls = epgUrls,
--            time = time
--        ).associateBy { it.channelId }
--    }
--
--    private fun checkOrRefreshProgrammesOrThrowImpl(
--        ownerPlaylistUrls: List<String>,
--        epgUrls: List<String>,
--        ignoreCache: Boolean,
--        onProgramme: suspend (Int) -> Unit,
--    ): Flow<Unit> = channelFlow {
--        val now = Clock.System.now().toEpochMilliseconds()
--        val count = AtomicInteger()
--        // we call it job -s because we think deferred -s is sick.
--        val jobs = epgUrls.map { epgUrl ->
--            async {
--                try {
--                    EpgDataMaintenanceCoordinator.withExclusive(epgUrl) {
--                        val stillReferenced = ownerPlaylistUrls.any { playlistUrl ->
--                            playlistDao.get(playlistUrl)
--                                ?.epgUrlsOrXtreamXmlUrl()
--                                ?.contains(epgUrl) == true
--                        }
--                        if (!stillReferenced) return@withExclusive false
--                        try {
--                            refreshingEpgUrls.update { refreshing -> refreshing + epgUrl }
--                            val cacheKey = refreshCacheKey(epgUrl)
--                            val lastSuccessfulRefresh = refreshCache.getLong(cacheKey, 0L)
--                            val hasCachedProgrammes =
--                                programmeDao.getMaxEndByEpgUrl(epgUrl) != null
--                            if (
--                                shouldSkipEpgRefresh(
--                                    ignoreCache = ignoreCache,
--                                    hasCachedProgrammes = hasCachedProgrammes,
--                                    lastSuccessfulRefresh = lastSuccessfulRefresh,
--                                    now = now,
--                                )
--                            ) {
--                                timber.d("EPG refresh skipped because its last successful import is fresh")
--                                return@withExclusive true
--                            }
--
--                            val allowedChannelIds = ownerPlaylistUrls
--                                .filter { playlistUrl ->
--                                    playlistDao.get(playlistUrl)
--                                        ?.epgUrlsOrXtreamXmlUrl()
--                                        ?.contains(epgUrl) == true
--                                }
--                                .flatMap { playlistUrl ->
--                                    channelDao.getByPlaylistUrl(playlistUrl)
--                                        .mapNotNull { channel ->
--                                            channel.relationId?.takeIf(String::isNotBlank)
--                                        }
--                                }
--                                .toSet()
--                            if (allowedChannelIds.isEmpty()) {
--                                throw IOException(
--                                    "No playlist tvg-id values are available for EPG matching"
--                                )
--                            }
--
--                            val (staging, importedCount) = stageProgrammes(
--                                epgUrl = epgUrl,
--                                allowedChannelIds = allowedChannelIds,
--                            )
--                            try {
--                                database.withTransaction {
--                                    programmeDao.cleanByEpgUrl(epgUrl)
--                                    staging.forEachBatch(EPG_INSERT_BATCH_SIZE) { programmes ->
--                                        programmeDao.insertOrReplaceAll(
--                                            *programmes.toTypedArray()
--                                        )
--                                    }
--                                }
--                                refreshCache.edit()
--                                    .putLong(cacheKey, Clock.System.now().toEpochMilliseconds())
--                                    .apply()
--                                onProgramme(count.addAndGet(importedCount))
--                            } finally {
--                                staging.close()
--                            }
--                            true
--                        } finally {
--                            refreshingEpgUrls.update { refreshing -> refreshing - epgUrl }
--                        }
--                    }
--                } catch (cancelled: CancellationException) {
--                    throw cancelled
--                } catch (error: Exception) {
--                    // A failed source must not prevent the next configured EPG
--                    // source from being imported and used as a fallback.
--                    timber.w(error, "EPG source failed: $epgUrl")
--                    false
--                }
--            }
--        }
--        val sourceResults = jobs.awaitAll()
--        if (epgUrls.isNotEmpty() && sourceResults.none { it }) {
--            throw IOException("All configured EPG sources failed to import")
--        }
--    }
--
--    private suspend fun stageProgrammes(
--        epgUrl: String,
--        allowedChannelIds: Set<String>,
--    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
--        val staging = BoundedJsonlRecordStaging.create(
--            cacheDirectory = File(context.cacheDir, EPG_STAGING_DIRECTORY),
--            limits = EPG_STAGING_LIMITS,
--            encode = { programme ->
--                EPG_STAGING_JSON.encodeToString(Programme.serializer(), programme)
--            },
--            decode = { encoded ->
--                EPG_STAGING_JSON.decodeFromString(Programme.serializer(), encoded)
--            },
--        )
--        return try {
--            var acceptedProgrammes = 0
--            withContext(Dispatchers.IO) {
--                downloadProgrammes(epgUrl)
--                    .filter { programme ->
--                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
--                    }
--                    .mapNotNull { source ->
--                        runCatching { source.toProgramme(epgUrl) }
--                            .getOrNull()
--                            ?.takeIf { programme ->
--                                programme.start > 0L && programme.end > programme.start
--                            }
--                    }
--                    .collect { programme ->
--                        staging.append(programme)
--                        acceptedProgrammes++
--                    }
--                currentCoroutineContext().ensureActive()
--                if (acceptedProgrammes == 0) {
--                    throw IOException("EPG contains no valid programmes matching playlist tvg-id values")
--                }
--                staging.seal()
--            }
--            staging to acceptedProgrammes
--        } catch (error: Throwable) {
--            staging.close()
--            throw error
--        }
--    }
--
--    private fun downloadProgrammes(epgUrl: String): Flow<EpgProgramme> = channelFlow {
--        val request = Request.Builder()
--            .url(epgUrl)
--            .build()
--
--        okHttpClient.newCall(request).execute().use { response ->
--            if (!response.isSuccessful) {
--                throw IOException("EPG request failed with HTTP ${response.code}")
--            }
--            val url = response.request.url
--            val contentType = response.header("Content-Type").orEmpty()
--            val isGzip = "gzip" in contentType ||
--                // Some servers return a generic or incorrect MIME type.
--                url.pathSegments.lastOrNull()?.endsWith(".gz") == true
--
--            response.body
--                .byteStream()
--                .letIf(isGzip) { GZIPInputStream(it).buffered() }
--                .use { input ->
--                    epgParser
--                        .readProgrammes(input)
--                        .collect { send(it) }
--                }
--        }
--    }
--        .flowOn(Dispatchers.IO)
--
--    /**
--     * Attempts to find the first valid EPG URL from a list of URLs.
--     *
--     * This function iterates over the provided list of EPG URLs and checks
--     * if each URL is valid by querying from the database. The validity check
--     * uses the `relationId` and the start and end times from the `ProgrammeRange`.
--     * The first valid EPG URL found is returned. If no valid URLs are found,
--     * the function returns null.
--     *
--     * @param epgUrls A list of EPG URLs to check.
--     * @param relationId A unique identifier representing the relation for the EPG.
--     * @param range A `ProgrammeRange` object containing the start and end times to validate against.
--     * @return The first valid EPG URL, or null if none are valid.
--     */
--    private suspend fun findValidEpgUrl(
--        epgUrls: List<String>,
--        relationId: String,
--        range: ProgrammeRange
--    ): String? = epgUrls.firstOrNull { epgUrl ->
--        programmeDao.checkEpgUrlIsValid(epgUrl, relationId, range.start, range.end)
--    }
--
--    private fun refreshCacheKey(epgUrl: String): String =
--        MessageDigest.getInstance("SHA-256")
--            .digest(epgUrl.toByteArray())
--            .joinToString("") { byte -> "%02x".format(byte) }
--
--    private companion object {
--        const val EPG_REFRESH_CACHE = "epg-refresh-cache"
--        const val EPG_INSERT_BATCH_SIZE = 1_000
--        const val EPG_STAGING_DIRECTORY = "epg-import-staging"
--        val EPG_STAGING_LIMITS = BoundedJsonlRecordStaging.Limits(
--            maximumRecords = 1_000_000,
--            maximumBytes = 512L * 1024L * 1024L,
--            maximumRecordBytes = 1024 * 1024,
--        )
--        val EPG_STAGING_JSON = Json {
--            encodeDefaults = true
--            ignoreUnknownKeys = false
--        }
--    }
--}
--
--
--internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
--
--internal fun shouldSkipEpgRefresh(
--    ignoreCache: Boolean,
--    hasCachedProgrammes: Boolean,
--    lastSuccessfulRefresh: Long,
--    now: Long,
--): Boolean = !ignoreCache &&
--    hasCachedProgrammes &&
--    lastSuccessfulRefresh > 0L &&
--    now >= lastSuccessfulRefresh &&
--    now - lastSuccessfulRefresh < EPG_CACHE_TTL_MILLIS
-+package com.m3u.data.repository.programme
-+
-+import android.content.Context
-+import androidx.paging.Pager
-+import androidx.paging.PagingConfig
-+import androidx.paging.PagingData
-+import androidx.room.withTransaction
-+import com.m3u.core.foundation.util.basic.letIf
-+import com.m3u.data.api.OkhttpClient
-+import com.m3u.data.database.M3UDatabase
-+import com.m3u.data.database.dao.ChannelDao
-+import com.m3u.data.database.dao.PlaylistDao
-+import com.m3u.data.database.dao.ProgrammeDao
-+import com.m3u.data.database.model.Programme
-+import com.m3u.data.database.model.ProgrammeRange
-+import com.m3u.data.database.model.epgUrlsOrXtreamXmlUrl
-+import com.m3u.data.parser.epg.EpgParser
-+import com.m3u.data.parser.epg.EpgProgramme
-+import com.m3u.data.parser.epg.toProgramme
-+import com.m3u.data.repository.BoundedJsonlRecordStaging
-+import com.m3u.data.repository.playlist.EpgDataMaintenanceCoordinator
-+import com.m3u.data.repository.playlist.PlaylistDataMaintenanceCoordinator
-+import dagger.hilt.android.qualifiers.ApplicationContext
-+import java.io.File
-+import java.io.IOException
-+import java.security.MessageDigest
-+import java.util.concurrent.atomic.AtomicInteger
-+import java.util.zip.GZIPInputStream
-+import javax.inject.Inject
-+import kotlinx.coroutines.CancellationException
-+import kotlinx.coroutines.Dispatchers
-+import kotlinx.coroutines.async
-+import kotlinx.coroutines.awaitAll
-+import kotlinx.coroutines.currentCoroutineContext
-+import kotlinx.coroutines.ensureActive
-+import kotlinx.coroutines.flow.Flow
-+import kotlinx.coroutines.flow.MutableStateFlow
-+import kotlinx.coroutines.flow.channelFlow
-+import kotlinx.coroutines.flow.distinctUntilChanged
-+import kotlinx.coroutines.flow.filter
-+import kotlinx.coroutines.flow.filterNot
-+import kotlinx.coroutines.flow.flatMapLatest
-+import kotlinx.coroutines.flow.flowOf
-+import kotlinx.coroutines.flow.flowOn
-+import kotlinx.coroutines.flow.map
-+import kotlinx.coroutines.flow.mapNotNull
-+import kotlinx.coroutines.flow.update
-+import kotlinx.coroutines.withContext
-+import kotlinx.serialization.json.Json
-+import okhttp3.OkHttpClient
-+import okhttp3.Request
-+import timber.log.Timber
-+import kotlin.time.Clock
-+import kotlin.time.Duration.Companion.days
-+
-+internal class ProgrammeRepositoryImpl @Inject constructor(
-+    private val database: M3UDatabase,
-+    private val playlistDao: PlaylistDao,
-+    private val channelDao: ChannelDao,
-+    private val programmeDao: ProgrammeDao,
-+    private val epgParser: EpgParser,
-+    @OkhttpClient(true) private val okHttpClient: OkHttpClient,
-+    @ApplicationContext private val context: Context,
-+) : ProgrammeRepository {
-+    private val timber = Timber.tag("ProgrammeRepositoryImpl")
-+    private val refreshCache by lazy {
-+        context.getSharedPreferences(EPG_REFRESH_CACHE, Context.MODE_PRIVATE)
-+    }
-+    override val refreshingEpgUrls = MutableStateFlow<List<String>>(emptyList())
-+
-+    override fun pagingProgrammes(
-+        playlistUrl: String,
-+        relationId: String
-+    ): Flow<PagingData<Programme>> = observeValidEpgUrl(playlistUrl, relationId)
-+        .flatMapLatest { epgUrl ->
-+            Pager(PagingConfig(15)) { programmeDao.pagingProgrammes(epgUrl, relationId) }.flow
-+        }
-+
-+    override fun observeProgrammeRange(
-+        playlistUrl: String,
-+        relationId: String
 +    ): Flow<ProgrammeRange> = observeValidEpgUrl(playlistUrl, relationId)
-+        .flatMapLatest { epgUrl ->
-+            epgUrl ?: return@flatMapLatest flowOf()
-+            programmeDao
-+                .observeProgrammeRange(epgUrl, relationId)
-+                .filterNot { (start, end) -> start == 0L || end == 0L }
-+        }
-+
-+    override fun observeProgrammeRange(playlistUrl: String): Flow<ProgrammeRange> =
-+        playlistDao.observeByUrl(playlistUrl)
-+            .map { playlist ->
-+                playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList()
-+            }
-+            .flatMapLatest { epgUrls ->
-+                programmeDao.observeProgrammeRange(epgUrls)
-+            }
-+
+         .flatMapLatest { epgUrl ->
+             epgUrl ?: return@flatMapLatest flowOf()
+             programmeDao
+@@ -100,6 +96,25 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+                 programmeDao.observeProgrammeRange(epgUrls)
+             }
+ 
 +    /**
 +     * Emits the first EPG url that has programmes for [relationId] around now.
 +     *
@@ -2079,117 +1698,28 @@ index 1c37fbd..0000000 100644
 +        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
 +        .distinctUntilChanged()
 +
-+    private val defaultProgrammeRange: ProgrammeRange
-+        get() = with(Clock.System.now()) {
-+            ProgrammeRange(
-+                this.minus(1.days).toEpochMilliseconds(),
-+                this.plus(1.days).toEpochMilliseconds()
-+            )
-+        }
-+
-+    override fun checkOrRefreshProgrammesOrThrow(
-+        vararg playlistUrls: String,
-+        ignoreCache: Boolean
-+    ): Flow<Int> = channelFlow {
-+        PlaylistDataMaintenanceCoordinator.withExclusive {
-+            val ownerPlaylistUrls = playlistUrls.toList()
-+            val epgUrls = ownerPlaylistUrls.flatMap { playlistUrl ->
-+                val playlist = playlistDao.get(playlistUrl) ?: return@flatMap emptyList()
-+                playlist.epgUrlsOrXtreamXmlUrl()
-+            }
-+                .toSet()
-+                .toList()
-+            checkOrRefreshProgrammesOrThrowImpl(
-+                ownerPlaylistUrls = ownerPlaylistUrls,
-+                epgUrls = epgUrls,
-+                ignoreCache = ignoreCache,
-+                onProgramme = { count -> send(count) },
-+            ).collect {}
-+        }
-+    }
-+
-+    override suspend fun getById(id: Int): Programme? = programmeDao.getById(id)
-+
+     private val defaultProgrammeRange: ProgrammeRange
+         get() = with(Clock.System.now()) {
+             ProgrammeRange(
+@@ -131,6 +146,12 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+ 
+     override suspend fun getById(id: Int): Programme? = programmeDao.getById(id)
+ 
 +    override suspend fun getByKey(
 +        epgUrl: String,
 +        channelId: String,
 +        start: Long
 +    ): Programme? = programmeDao.getByKey(epgUrl, channelId, start)
 +
-+    override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
-+        val channel = channelDao.get(channelId) ?: return null
-+        val relationId = channel.relationId ?: return null
-+        val playlist = playlistDao.get(channel.playlistUrl) ?: return null
-+
-+        val epgUrls = playlist.epgUrlsOrXtreamXmlUrl()
-+        if (epgUrls.isEmpty()) return null
-+
-+        val time = Clock.System.now().toEpochMilliseconds()
-+        return programmeDao.getCurrentByEpgUrlsAndRelationId(
-+            epgUrls = epgUrls,
-+            relationId = relationId,
-+            time = time
-+        )
-+    }
-+
-+    override suspend fun getProgrammesCurrently(playlistUrl: String): Map<String, Programme> {
-+        val playlist = playlistDao.get(playlistUrl) ?: return emptyMap()
-+        val epgUrls = playlist.epgUrlsOrXtreamXmlUrl()
-+        if (epgUrls.isEmpty()) return emptyMap()
-+
-+        val time = Clock.System.now().toEpochMilliseconds()
-+        return programmeDao.getCurrentByPlaylistUrlAndEpgUrls(
-+            playlistUrl = playlistUrl,
-+            epgUrls = epgUrls,
-+            time = time
-+        ).associateBy { it.channelId }
-+    }
-+
-+    private fun checkOrRefreshProgrammesOrThrowImpl(
-+        ownerPlaylistUrls: List<String>,
-+        epgUrls: List<String>,
-+        ignoreCache: Boolean,
-+        onProgramme: suspend (Int) -> Unit,
-+    ): Flow<Unit> = channelFlow {
-+        val now = Clock.System.now().toEpochMilliseconds()
-+        val count = AtomicInteger()
-+        // we call it job -s because we think deferred -s is sick.
-+        val jobs = epgUrls.map { epgUrl ->
-+            async {
-+                try {
-+                    EpgDataMaintenanceCoordinator.withExclusive(epgUrl) {
-+                        val stillReferenced = ownerPlaylistUrls.any { playlistUrl ->
-+                            playlistDao.get(playlistUrl)
-+                                ?.epgUrlsOrXtreamXmlUrl()
-+                                ?.contains(epgUrl) == true
-+                        }
-+                        if (!stillReferenced) return@withExclusive false
-+                        try {
-+                            refreshingEpgUrls.update { refreshing -> refreshing + epgUrl }
-+                            val cacheKey = refreshCacheKey(epgUrl)
-+                            val lastSuccessfulRefresh = refreshCache.getLong(cacheKey, 0L)
-+                            val hasCachedProgrammes =
-+                                programmeDao.getMaxEndByEpgUrl(epgUrl) != null
-+                            if (
-+                                shouldSkipEpgRefresh(
-+                                    ignoreCache = ignoreCache,
-+                                    hasCachedProgrammes = hasCachedProgrammes,
-+                                    lastSuccessfulRefresh = lastSuccessfulRefresh,
-+                                    now = now,
-+                                )
-+                            ) {
-+                                timber.d("EPG refresh skipped because its last successful import is fresh")
-+                                return@withExclusive true
-+                            }
-+
-+                            val allowedChannelIds = ownerPlaylistUrls
-+                                .filter { playlistUrl ->
-+                                    playlistDao.get(playlistUrl)
-+                                        ?.epgUrlsOrXtreamXmlUrl()
-+                                        ?.contains(epgUrl) == true
-+                                }
-+                                .flatMap { playlistUrl ->
-+                                    channelDao.getByPlaylistUrl(playlistUrl)
+     override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
+         val channel = channelDao.get(channelId) ?: return null
+         val relationId = channel.relationId ?: return null
+@@ -205,14 +226,24 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+                                 }
+                                 .flatMap { playlistUrl ->
+                                     channelDao.getByPlaylistUrl(playlistUrl)
+-                                        .mapNotNull { channel ->
+-                                            channel.relationId?.takeIf(String::isNotBlank)
 +                                        .flatMap { channel ->
 +                                            val relationId = channel.relationId
 +                                                ?.takeIf(String::isNotBlank)
@@ -2198,86 +1728,43 @@ index 1c37fbd..0000000 100644
 +                                            else listOfNotNull(channel.relationId, channel.title)
 +                                                .filter(String::isNotBlank)
 +                                                .map { normalizeEpgChannelKey(it) to relationId }
-+                                        }
-+                                }
+                                         }
+                                 }
+-                                .toSet()
 +                                .groupBy({ it.first }, { it.second })
 +                                .mapNotNull { (key, values) ->
 +                                    values.distinct().singleOrNull()?.let { key to it }
 +                                }
 +                                .toMap()
-+                            if (allowedChannelIds.isEmpty()) {
-+                                throw IOException(
+                             if (allowedChannelIds.isEmpty()) {
+                                 throw IOException(
+-                                    "No playlist tvg-id values are available for EPG matching"
 +                                    "No playlist channel IDs or names are available for EPG matching"
-+                                )
-+                            }
-+
-+                            val (staging, importedCount) = stageProgrammes(
-+                                epgUrl = epgUrl,
-+                                allowedChannelIds = allowedChannelIds,
-+                            )
-+                            try {
-+                                database.withTransaction {
-+                                    programmeDao.cleanByEpgUrl(epgUrl)
-+                                    staging.forEachBatch(EPG_INSERT_BATCH_SIZE) { programmes ->
-+                                        programmeDao.insertOrReplaceAll(
-+                                            *programmes.toTypedArray()
-+                                        )
-+                                    }
-+                                }
-+                                refreshCache.edit()
-+                                    .putLong(cacheKey, Clock.System.now().toEpochMilliseconds())
-+                                    .apply()
-+                                onProgramme(count.addAndGet(importedCount))
-+                            } finally {
-+                                staging.close()
-+                            }
-+                            true
-+                        } finally {
-+                            refreshingEpgUrls.update { refreshing -> refreshing - epgUrl }
-+                        }
-+                    }
-+                } catch (cancelled: CancellationException) {
-+                    throw cancelled
-+                } catch (error: Exception) {
-+                    // A failed source must not prevent the next configured EPG
-+                    // source from being imported and used as a fallback.
-+                    timber.w(error, "EPG source failed: $epgUrl")
-+                    false
-+                }
-+            }
-+        }
-+        val sourceResults = jobs.awaitAll()
-+        if (epgUrls.isNotEmpty() && sourceResults.none { it }) {
-+            throw IOException("All configured EPG sources failed to import")
-+        }
-+    }
-+
-+    private suspend fun stageProgrammes(
-+        epgUrl: String,
+                                 )
+                             }
+ 
+@@ -259,7 +290,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+ 
+     private suspend fun stageProgrammes(
+         epgUrl: String,
+-        allowedChannelIds: Set<String>,
 +        allowedChannelIds: Map<String, String>,
-+    ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
-+        val staging = BoundedJsonlRecordStaging.create(
-+            cacheDirectory = File(context.cacheDir, EPG_STAGING_DIRECTORY),
-+            limits = EPG_STAGING_LIMITS,
-+            encode = { programme ->
-+                EPG_STAGING_JSON.encodeToString(Programme.serializer(), programme)
-+            },
-+            decode = { encoded ->
-+                EPG_STAGING_JSON.decodeFromString(Programme.serializer(), encoded)
-+            },
-+        )
-+        return try {
-+            var acceptedProgrammes = 0
-+            withContext(Dispatchers.IO) {
-+                downloadProgrammes(epgUrl)
-+                    .filter { programme ->
+     ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
+         val staging = BoundedJsonlRecordStaging.create(
+             cacheDirectory = File(context.cacheDir, EPG_STAGING_DIRECTORY),
+@@ -276,10 +307,22 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+             withContext(Dispatchers.IO) {
+                 downloadProgrammes(epgUrl)
+                     .filter { programme ->
+-                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
 +                        programme.channel.isNotBlank() &&
 +                            (normalizeEpgChannelKey(programme.channel) in allowedChannelIds ||
 +                                programme.channelNames.any {
 +                                    normalizeEpgChannelKey(it) in allowedChannelIds
 +                                })
-+                    }
-+                    .mapNotNull { source ->
+                     }
+                     .mapNotNull { source ->
+-                        runCatching { source.toProgramme(epgUrl) }
 +                        val relationId = (sequenceOf(source.channel) + source.channelNames.asSequence())
 +                            .mapNotNull { name ->
 +                                allowedChannelIds[normalizeEpgChannelKey(name)]
@@ -2287,101 +1774,13 @@ index 1c37fbd..0000000 100644
 +                        runCatching {
 +                            source.toProgramme(epgUrl).copy(channelId = relationId)
 +                        }
-+                            .getOrNull()
-+                            ?.takeIf { programme ->
-+                                programme.start > 0L && programme.end > programme.start
-+                            }
-+                    }
-+                    .collect { programme ->
-+                        staging.append(programme)
-+                        acceptedProgrammes++
-+                    }
-+                currentCoroutineContext().ensureActive()
-+                if (acceptedProgrammes == 0) {
-+                    throw IOException("EPG contains no valid programmes matching playlist tvg-id values")
-+                }
-+                staging.seal()
-+            }
-+            staging to acceptedProgrammes
-+        } catch (error: Throwable) {
-+            staging.close()
-+            throw error
-+        }
-+    }
-+
-+    private fun downloadProgrammes(epgUrl: String): Flow<EpgProgramme> = channelFlow {
-+        val request = Request.Builder()
-+            .url(epgUrl)
-+            .build()
-+
-+        okHttpClient.newCall(request).execute().use { response ->
-+            if (!response.isSuccessful) {
-+                throw IOException("EPG request failed with HTTP ${response.code}")
-+            }
-+            val url = response.request.url
-+            val contentType = response.header("Content-Type").orEmpty()
-+            val isGzip = "gzip" in contentType ||
-+                // Some servers return a generic or incorrect MIME type.
-+                url.pathSegments.lastOrNull()?.endsWith(".gz") == true
-+
-+            response.body
-+                .byteStream()
-+                .letIf(isGzip) { GZIPInputStream(it).buffered() }
-+                .use { input ->
-+                    epgParser
-+                        .readProgrammes(input)
-+                        .collect { send(it) }
-+                }
-+        }
-+    }
-+        .flowOn(Dispatchers.IO)
-+
-+    /**
-+     * Attempts to find the first valid EPG URL from a list of URLs.
-+     *
-+     * This function iterates over the provided list of EPG URLs and checks
-+     * if each URL is valid by querying from the database. The validity check
-+     * uses the `relationId` and the start and end times from the `ProgrammeRange`.
-+     * The first valid EPG URL found is returned. If no valid URLs are found,
-+     * the function returns null.
-+     *
-+     * @param epgUrls A list of EPG URLs to check.
-+     * @param relationId A unique identifier representing the relation for the EPG.
-+     * @param range A `ProgrammeRange` object containing the start and end times to validate against.
-+     * @return The first valid EPG URL, or null if none are valid.
-+     */
-+    private suspend fun findValidEpgUrl(
-+        epgUrls: List<String>,
-+        relationId: String,
-+        range: ProgrammeRange
-+    ): String? = epgUrls.firstOrNull { epgUrl ->
-+        programmeDao.checkEpgUrlIsValid(epgUrl, relationId, range.start, range.end)
-+    }
-+
-+    private fun refreshCacheKey(epgUrl: String): String =
-+        MessageDigest.getInstance("SHA-256")
-+            .digest(epgUrl.toByteArray())
-+            .joinToString("") { byte -> "%02x".format(byte) }
-+
-+    private companion object {
-+        const val EPG_REFRESH_CACHE = "epg-refresh-cache"
-+        const val EPG_INSERT_BATCH_SIZE = 1_000
-+        const val EPG_STAGING_DIRECTORY = "epg-import-staging"
-+        val EPG_STAGING_LIMITS = BoundedJsonlRecordStaging.Limits(
-+            maximumRecords = 1_000_000,
-+            maximumBytes = 512L * 1024L * 1024L,
-+            maximumRecordBytes = 1024 * 1024,
-+        )
-+        val EPG_STAGING_JSON = Json {
-+            encodeDefaults = true
-+            ignoreUnknownKeys = false
-+        }
-+    }
-+}
-+
-+
-+internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
-+
+                             .getOrNull()
+                             ?.takeIf { programme ->
+                                 programme.start > 0L && programme.end > programme.start
+@@ -375,6 +418,13 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
+ 
+ internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
+ 
 +/**
 + * Normalizes an XMLTV channel ID or display name for fallback matching.
 + * Ambiguous aliases are discarded while the playlist alias map is built.
@@ -2389,16 +1788,9 @@ index 1c37fbd..0000000 100644
 +private fun normalizeEpgChannelKey(value: String): String =
 +    value.trim().lowercase().filter(Char::isLetterOrDigit)
 +
-+internal fun shouldSkipEpgRefresh(
-+    ignoreCache: Boolean,
-+    hasCachedProgrammes: Boolean,
-+    lastSuccessfulRefresh: Long,
-+    now: Long,
-+): Boolean = !ignoreCache &&
-+    hasCachedProgrammes &&
-+    lastSuccessfulRefresh > 0L &&
-+    now >= lastSuccessfulRefresh &&
-+    now - lastSuccessfulRefresh < EPG_CACHE_TTL_MILLIS
+ internal fun shouldSkipEpgRefresh(
+     ignoreCache: Boolean,
+     hasCachedProgrammes: Boolean,
 diff --git a/data/src/main/java/com/m3u/data/service/PlayerManager.kt b/data/src/main/java/com/m3u/data/service/PlayerManager.kt
 index b4a934c..d4f909e 100644
 --- a/data/src/main/java/com/m3u/data/service/PlayerManager.kt
@@ -2422,7 +1814,7 @@ index b4a934c..d4f909e 100644
      suspend fun onResetPlayback(channelUrl: String)
      suspend fun getCwPosition(channelUrl: String): Long
 diff --git a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
-index 64923da..fe878cb 100644
+index 64923da..8c4671c 100644
 --- a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 +++ b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 @@ -4,6 +4,7 @@ import android.content.Context
@@ -2470,7 +1862,7 @@ index 64923da..fe878cb 100644
  import kotlinx.coroutines.flow.flatMapLatest
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.flow.flowOf
-@@ -93,13 +100,17 @@ import kotlinx.coroutines.flow.sample
+@@ -93,19 +100,26 @@ import kotlinx.coroutines.flow.sample
  import kotlinx.coroutines.flow.stateIn
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
@@ -2488,13 +1880,15 @@ index 64923da..fe878cb 100644
  import javax.inject.Inject
  import kotlin.time.Duration.Companion.seconds
  import androidx.media3.exoplayer.DefaultLoadControl
-@@ -107,3 +118,6 @@
+ import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
  import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
  
 +private const val THUMBNAIL_PARALLELISM = 2
 +private const val THUMBNAIL_PURGE_AGE_MS = 7L * 24 * 60 * 60 * 1000
 +
  class PlayerManagerImpl @Inject constructor(
+     @ApplicationContext private val context: Context,
+     @OkhttpClient(false) private val okHttpClient: OkHttpClient,
 @@ -121,6 +135,17 @@ class PlayerManagerImpl @Inject constructor(
      private val mainCoroutineScope = CoroutineScope(Dispatchers.Main)
      private val ioCoroutineScope = CoroutineScope(Dispatchers.IO)
@@ -3016,7 +2410,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +0,125 @@
+@@ -0,0 +1,125 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -3147,7 +2541,7 @@ new file mode 100644
 index 0000000..074e890
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
-@@ -0,0 +0,46 @@
+@@ -0,0 +1,46 @@
 +package com.m3u.data.service.internal
 +
 +import java.util.concurrent.ConcurrentHashMap
@@ -3564,317 +2958,3 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
-diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
-index 329e070..0000000 100644
---- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
-+++ b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
-@@ -1,140 +1,169 @@
--package com.m3u.data.parser.epg
--
--import android.util.Xml
--import kotlinx.coroutines.Dispatchers
--import kotlinx.coroutines.flow.Flow
--import kotlinx.coroutines.flow.channelFlow
--import kotlinx.coroutines.flow.flowOn
--import org.xmlpull.v1.XmlPullParser
--import org.xmlpull.v1.XmlPullParserException
--import java.io.InputStream
--import javax.inject.Inject
--
--internal class EpgParserImpl @Inject constructor() : EpgParser {
--    override fun readProgrammes(input: InputStream): Flow<EpgProgramme> = channelFlow {
--        val parser = Xml.newPullParser().apply {
--            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
--            setInput(input, null)
--        }
--
--        // Do not silently accept an empty response, HTML error page, or a
--        // document whose root is not XMLTV. Import staging preserves old data
--        // whenever this parser fails.
--        while (parser.eventType != XmlPullParser.START_TAG &&
--            parser.next() != XmlPullParser.END_DOCUMENT
--        ) {
--            // Advance to the document root.
--        }
--        if (parser.eventType != XmlPullParser.START_TAG || parser.name != "tv") {
--            throw XmlPullParserException("Expected XMLTV <tv> root element")
--        }
--
--        var finished = false
--        while (!finished) {
--            when (parser.next()) {
--                XmlPullParser.START_TAG -> {
--                    if (parser.name == "programme") {
--                        // Structural XML errors fail the source rather than
--                        // committing a partially parsed replacement.
--                        send(parser.readProgramme())
--                    } else {
--                        parser.skip()
--                    }
--                }
--
--                XmlPullParser.END_TAG -> {
--                    if (parser.name == "tv") finished = true
--                }
--
--                XmlPullParser.END_DOCUMENT -> {
--                    throw XmlPullParserException("Unexpected end of XMLTV document")
--                }
--            }
--        }
--        // Consume the document tail too, so trailing garbage or a second root
--        // cannot make a malformed feed look like a successful partial import.
--        while (parser.next() != XmlPullParser.END_DOCUMENT) {
--            if (parser.eventType == XmlPullParser.START_TAG) {
--                throw XmlPullParserException("Unexpected content after XMLTV </tv>")
--            }
--        }
--    }.flowOn(Dispatchers.Default)
--
--    private fun XmlPullParser.readProgramme(): EpgProgramme {
--        require(XmlPullParser.START_TAG, null, "programme")
--        val start = getAttributeValue(null, "start")
--        val stop = getAttributeValue(null, "stop")
--        val channel = getAttributeValue(null, "channel").orEmpty()
--        var title: String? = null
--        var desc: String? = null
--        val categories = mutableListOf<String>()
--        var icon: String? = null
--
--        var finished = false
--        while (!finished) {
--            when (next()) {
--                XmlPullParser.START_TAG -> when (name) {
--                    "title" -> title = readTextElement("title")
--                    "desc" -> desc = readTextElement("desc")
--                    "category" -> readTextElement("category")?.let(categories::add)
--                    "icon" -> {
--                        icon = getAttributeValue(null, "src")
--                        skip()
--                    }
--                    else -> skip()
--                }
--
--                XmlPullParser.END_TAG -> {
--                    if (name == "programme") finished = true
--                }
--
--                XmlPullParser.END_DOCUMENT -> {
--                    throw XmlPullParserException("Unexpected end inside XMLTV programme")
--                }
--            }
--        }
--
--        return EpgProgramme(
--            start = start,
--            stop = stop,
--            channel = channel,
--            title = title,
--            desc = desc,
--            icon = icon,
--            categories = categories
--        )
--    }
--
--    private fun XmlPullParser.readTextElement(elementName: String): String? {
--        require(XmlPullParser.START_TAG, null, elementName)
--        val result = StringBuilder()
--        var depth = 1
--        while (depth > 0) {
--            when (next()) {
--                XmlPullParser.START_TAG -> depth++
--                XmlPullParser.END_TAG -> depth--
--                XmlPullParser.TEXT,
--                XmlPullParser.CDSECT,
--                XmlPullParser.ENTITY_REF -> result.append(text)
--                XmlPullParser.END_DOCUMENT -> {
--                    throw XmlPullParserException("Unexpected end inside XMLTV <$elementName>")
--                }
--            }
--        }
--        return result.toString().trim().takeIf(String::isNotEmpty)
--    }
--
--    private fun XmlPullParser.skip() {
--        check(eventType == XmlPullParser.START_TAG)
--        var depth = 1
--        while (depth > 0) {
--            when (next()) {
--                XmlPullParser.START_TAG -> depth++
--                XmlPullParser.END_TAG -> depth--
--                XmlPullParser.END_DOCUMENT -> {
--                    throw XmlPullParserException("Unexpected end while skipping XMLTV element")
--                }
--            }
--        }
--    }
--}
-+package com.m3u.data.parser.epg
-+
-+import android.util.Xml
-+import kotlinx.coroutines.Dispatchers
-+import kotlinx.coroutines.flow.Flow
-+import kotlinx.coroutines.flow.channelFlow
-+import kotlinx.coroutines.flow.flowOn
-+import org.xmlpull.v1.XmlPullParser
-+import org.xmlpull.v1.XmlPullParserException
-+import java.io.InputStream
-+import javax.inject.Inject
-+
-+internal class EpgParserImpl @Inject constructor() : EpgParser {
-+    override fun readProgrammes(input: InputStream): Flow<EpgProgramme> = channelFlow {
-+        val parser = Xml.newPullParser().apply {
-+            setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-+            setInput(input, null)
-+        }
-+
-+        // Do not silently accept an empty response, HTML error page, or a
-+        // document whose root is not XMLTV. Import staging preserves old data
-+        // whenever this parser fails.
-+        while (parser.eventType != XmlPullParser.START_TAG &&
-+            parser.next() != XmlPullParser.END_DOCUMENT
-+        ) {
-+            // Advance to the document root.
-+        }
-+        if (parser.eventType != XmlPullParser.START_TAG || parser.name != "tv") {
-+            throw XmlPullParserException("Expected XMLTV <tv> root element")
-+        }
-+
-+        val channelNamesById = mutableMapOf<String, List<String>>()
-+        var finished = false
-+        while (!finished) {
-+            when (parser.next()) {
-+                XmlPullParser.START_TAG -> {
-+                    when (parser.name) {
-+                        "channel" -> {
-+                            val (id, names) = parser.readChannel()
-+                            if (id.isNotBlank()) channelNamesById[id] = names
-+                        }
-+                        "programme" -> {
-+                            // Structural XML errors fail the source rather than committing a
-+                            // partially parsed replacement.
-+                            val programme = parser.readProgramme()
-+                            send(programme.copy(channelNames = channelNamesById[programme.channel].orEmpty()))
-+                        }
-+                        else -> parser.skip()
-+                    }
-+                }
-+
-+                XmlPullParser.END_TAG -> {
-+                    if (parser.name == "tv") finished = true
-+                }
-+
-+                XmlPullParser.END_DOCUMENT -> {
-+                    throw XmlPullParserException("Unexpected end of XMLTV document")
-+                }
-+            }
-+        }
-+        // Consume the document tail too, so trailing garbage or a second root
-+        // cannot make a malformed feed look like a successful partial import.
-+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
-+            if (parser.eventType == XmlPullParser.START_TAG) {
-+                throw XmlPullParserException("Unexpected content after XMLTV </tv>")
-+            }
-+        }
-+    }.flowOn(Dispatchers.Default)
-+
-+    private fun XmlPullParser.readChannel(): Pair<String, List<String>> {
-+        require(XmlPullParser.START_TAG, null, "channel")
-+        val id = getAttributeValue(null, "id").orEmpty()
-+        val displayNames = mutableListOf<String>()
-+        var finished = false
-+        while (!finished) {
-+            when (next()) {
-+                XmlPullParser.START_TAG -> {
-+                    if (name == "display-name") {
-+                        readTextElement("display-name")?.let(displayNames::add)
-+                    } else {
-+                        skip()
-+                    }
-+                }
-+                XmlPullParser.END_TAG -> if (name == "channel") finished = true
-+                XmlPullParser.END_DOCUMENT ->
-+                    throw XmlPullParserException("Unexpected end inside XMLTV channel")
-+            }
-+        }
-+        return id to displayNames
-+    }
-+
-+    private fun XmlPullParser.readProgramme(): EpgProgramme {
-+        require(XmlPullParser.START_TAG, null, "programme")
-+        val start = getAttributeValue(null, "start")
-+        val stop = getAttributeValue(null, "stop")
-+        val channel = getAttributeValue(null, "channel").orEmpty()
-+        var title: String? = null
-+        var desc: String? = null
-+        val categories = mutableListOf<String>()
-+        var icon: String? = null
-+
-+        var finished = false
-+        while (!finished) {
-+            when (next()) {
-+                XmlPullParser.START_TAG -> when (name) {
-+                    "title" -> title = readTextElement("title")
-+                    "desc" -> desc = readTextElement("desc")
-+                    "category" -> readTextElement("category")?.let(categories::add)
-+                    "icon" -> {
-+                        icon = getAttributeValue(null, "src")
-+                        skip()
-+                    }
-+                    else -> skip()
-+                }
-+
-+                XmlPullParser.END_TAG -> {
-+                    if (name == "programme") finished = true
-+                }
-+
-+                XmlPullParser.END_DOCUMENT -> {
-+                    throw XmlPullParserException("Unexpected end inside XMLTV programme")
-+                }
-+            }
-+        }
-+
-+        return EpgProgramme(
-+            start = start,
-+            stop = stop,
-+            channel = channel,
-+            title = title,
-+            desc = desc,
-+            icon = icon,
-+            categories = categories
-+        )
-+    }
-+
-+    private fun XmlPullParser.readTextElement(elementName: String): String? {
-+        require(XmlPullParser.START_TAG, null, elementName)
-+        val result = StringBuilder()
-+        var depth = 1
-+        while (depth > 0) {
-+            when (next()) {
-+                XmlPullParser.START_TAG -> depth++
-+                XmlPullParser.END_TAG -> depth--
-+                XmlPullParser.TEXT,
-+                XmlPullParser.CDSECT,
-+                XmlPullParser.ENTITY_REF -> result.append(text)
-+                XmlPullParser.END_DOCUMENT -> {
-+                    throw XmlPullParserException("Unexpected end inside XMLTV <$elementName>")
-+                }
-+            }
-+        }
-+        return result.toString().trim().takeIf(String::isNotEmpty)
-+    }
-+
-+    private fun XmlPullParser.skip() {
-+        check(eventType == XmlPullParser.START_TAG)
-+        var depth = 1
-+        while (depth > 0) {
-+            when (next()) {
-+                XmlPullParser.START_TAG -> depth++
-+                XmlPullParser.END_TAG -> depth--
-+                XmlPullParser.END_DOCUMENT -> {
-+                    throw XmlPullParserException("Unexpected end while skipping XMLTV element")
-+                }
-+            }
-+        }
-+    }
-+}
