@@ -215,6 +215,11 @@ index d49035f..cd78750 100644
              onSpeedUpdated = onSpeedUpdated,
              onSpeedStart = onSpeedStart,
              onSpeedEnd = onSpeedEnd,
+@@ -258,3 +258,3 @@
+         val color by animateColorAsState(
+-            Color.Black.copy(alpha = if (currentIsPanelExpanded) 0f else 0.54f)
++            Color.Transparent
+         )
 @@ -311,6 +314,21 @@ fun ChannelMask(
                      )
                  }
@@ -495,11 +500,6 @@ index 1779679..57610fa 100644
          }
      }
  
-@@ -258,3 +258,3 @@
-         val color by animateColorAsState(
--            Color.Black.copy(alpha = if (currentIsPanelExpanded) 0f else 0.54f)
-+            Color.Transparent
-         )
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 index 5b8c07a..4bc735c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
