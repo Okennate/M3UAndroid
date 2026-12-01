@@ -41,7 +41,7 @@ index 75c75dc..d56b530 100644
              Destination.of(entry?.destination?.route)
          }
      }
-@@ -204,26 +206,24 @@ private fun AppImpl(
+@@ -204,27 +206,25 @@ private fun AppImpl(
      val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
          searchBarState.targetValue != SearchBarValue.Collapsed
      val imeVisible = WindowInsets.isImeVisible
@@ -75,7 +75,6 @@ index 75c75dc..d56b530 100644
 +        )
      }
      val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
-     val showBottomNavigation = shouldShowBottomNavigation(
      val showBottomNavigation = shouldShowBottomNavigation(
          mode = navigationMode,
 -        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
