@@ -3128,6 +3128,9 @@ index 8610e14..0ecc1a8 100644
 diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/main/res/xml/shortcuts.xml
 --- a/app/smartphone/src/main/res/xml/shortcuts.xml
 +++ b/app/smartphone/src/main/res/xml/shortcuts.xml
-@@ -13 +13 @@
+@@ -11,3 +11,3 @@
+         <intent
+             android:action="android.intent.action.VIEW"
 -            android:targetClass="com.m3u.business.channel.PlayerActivity"
 +            android:targetClass="com.m3u.smartphone.ui.business.channel.PlayerActivity"
+             android:targetPackage="com.m3u.smartphone" >
