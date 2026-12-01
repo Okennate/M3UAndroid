@@ -41,7 +41,7 @@ index 75c75dc..d56b530 100644
              Destination.of(entry?.destination?.route)
          }
      }
-@@ -204,27 +206,25 @@ private fun AppImpl(
+@@ -204,26 +206,24 @@ private fun AppImpl(
      val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
          searchBarState.targetValue != SearchBarValue.Collapsed
      val imeVisible = WindowInsets.isImeVisible
@@ -89,7 +89,7 @@ index 75c75dc..d56b530 100644
 +        showSearchBar = searchActive,
          searchActive = searchActive,
          searchBarScrollConnection = searchBarScrollConnection,
-@@ -596,18 +593,31 @@ private fun AppContent(
+@@ -596,17 +593,30 @@ private fun AppContent(
                  windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
              )
          } else {
