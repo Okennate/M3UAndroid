@@ -88,46 +88,18 @@ index 75c75dc..d56b530 100644
 +        showSearchBar = searchActive,
          searchActive = searchActive,
          searchBarScrollConnection = searchBarScrollConnection,
-@@ -558,96 +555,112 @@ private fun AppContent(
+@@ -558,4 +558,5 @@ private fun AppContent(
++    Box(modifier = modifier.fillMaxSize()) {
++        Column(modifier = Modifier.fillMaxSize()) {
 -    Column(modifier = modifier.fillMaxSize()) {
--        if (showContextualTopBar) {
--            TopAppBar(
--                title = {
--                    Text(
--                        text = Metadata.title,
--                        style = contextualTitleStyle,
--                        maxLines = 1,
--                        overflow = TextOverflow.Ellipsis,
--                    )
--                },
--                navigationIcon = {
--                    Metadata.fob?.let { backAction ->
--                        IconButton(onClick = backAction.onClick) {
--                            Icon(
--                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
--                                contentDescription = stringResource(
--                                    string.ui_cd_top_bar_on_back_pressed
--                                ),
--                            )
--                        }
--                    }
--                },
--                actions = {
--                    Metadata.actions.forEach { action ->
--                        IconButton(
--                            onClick = action.onClick,
--                            enabled = action.enabled,
--                        ) {
--                            Icon(
--                                imageVector = action.icon,
--                                contentDescription = action.contentDescription,
--                            )
--                        }
--                    }
--                },
--                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
--            )
--        } else {
+         if (showContextualTopBar) {
+             TopAppBar(
+                 title = {
+@@ -594,13 +595,7 @@
+                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+             )
+         } else {
++            if (showSearchBar || searchActive) {
 -            AnimatedVisibility(
 -                visible = showSearchBar || searchActive,
 -                enter = slideInVertically(initialOffsetY = { -it / 2 }) +
@@ -135,146 +107,14 @@ index 75c75dc..d56b530 100644
 -                exit = slideOutVertically(targetOffsetY = { -it / 2 }) +
 -                    fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
 -            ) {
--                TopSearchBar(
--                    state = searchBarState,
--                    inputField = inputField,
--                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
--                )
--            }
--            ExpandedFullScreenSearchBar(
--                inputField = inputField,
--                state = searchBarState,
--            ) {
--                BackHandler {
--                    coroutineScope.launch {
--                        searchBarState.animateToCollapsed()
--                    }
--                }
--                val state = rememberLazyStaggeredGridState()
--                ChannelGallery(
--                    state = state,
--                    rowCount = 1,
--                    channels = channels,
--                    zapping = null,
--                    recently = false,
--                    isVodOrSeriesPlaylist = false,
--                    onClick = { channel ->
--                        coroutineScope.launch {
--                            helper.play(MediaCommand.Common(channel.id))
--                            navigateToChannel()
--                        }
--                    },
--                    onLongClick = {},
--                    reloadThumbnail = { null },
--                    syncThumbnail = { null },
--                    contentPadding = WindowInsets.ime.asPaddingValues(),
--                )
--            }
--        }
--        AppNavHost(
--            navController = navController,
--            navigateToDestination = navigateToDestination,
--            navigateToChannel = navigateToChannel,
--            contentPadding = contentPadding,
--            showBottomEdgeBlur = showBottomEdgeBlur,
--            onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
--            modifier = Modifier
--                .fillMaxWidth()
--                .weight(1f)
--                .nestedScroll(searchBarScrollConnection),
--        )
--    }
--}
-+    Box(modifier = modifier.fillMaxSize()) {
-+        Column(modifier = Modifier.fillMaxSize()) {
-+        if (showContextualTopBar) {
-+            TopAppBar(
-+                title = {
-+                    Text(
-+                        text = Metadata.title,
-+                        style = contextualTitleStyle,
-+                        maxLines = 1,
-+                        overflow = TextOverflow.Ellipsis,
-+                    )
-+                },
-+                navigationIcon = {
-+                    Metadata.fob?.let { backAction ->
-+                        IconButton(onClick = backAction.onClick) {
-+                            Icon(
-+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-+                                contentDescription = stringResource(
-+                                    string.ui_cd_top_bar_on_back_pressed
-+                                ),
-+                            )
-+                        }
-+                    }
-+                },
-+                actions = {
-+                    Metadata.actions.forEach { action ->
-+                        IconButton(
-+                            onClick = action.onClick,
-+                            enabled = action.enabled,
-+                        ) {
-+                            Icon(
-+                                imageVector = action.icon,
-+                                contentDescription = action.contentDescription,
-+                            )
-+                        }
-+                    }
-+                },
-+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
-+            )
-+        } else {
-+            if (showSearchBar || searchActive) {
-+                TopSearchBar(
-+                    state = searchBarState,
-+                    inputField = inputField,
-+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
-+                )
-+            }
-+            ExpandedFullScreenSearchBar(
-+                inputField = inputField,
-+                state = searchBarState,
-+            ) {
-+                BackHandler {
-+                    coroutineScope.launch {
-+                        searchBarState.animateToCollapsed()
-+                    }
-+                }
-+                val state = rememberLazyStaggeredGridState()
-+                ChannelGallery(
-+                    state = state,
-+                    rowCount = 1,
-+                    channels = channels,
-+                    zapping = null,
-+                    recently = false,
-+                    isVodOrSeriesPlaylist = false,
-+                    onClick = { channel ->
-+                        coroutineScope.launch {
-+                            helper.play(MediaCommand.Common(channel.id))
-+                            navigateToChannel()
-+                        }
-+                    },
-+                    onLongClick = {},
-+                    reloadThumbnail = { null },
-+                    syncThumbnail = { null },
-+                    contentPadding = WindowInsets.ime.asPaddingValues(),
-+                )
-+            }
+                 TopSearchBar(
+                     state = searchBarState,
+                     inputField = inputField,
+@@ -650,4 +645,26 @@
+                 .nestedScroll(searchBarScrollConnection),
+         )
+     }
 +        }
-+        AppNavHost(
-+            navController = navController,
-+            navigateToDestination = navigateToDestination,
-+            navigateToChannel = navigateToChannel,
-+            contentPadding = contentPadding,
-+            showBottomEdgeBlur = showBottomEdgeBlur,
-+            onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
-+            modifier = Modifier
-+                .fillMaxWidth()
-+                .weight(1f)
-+                .nestedScroll(searchBarScrollConnection),
-+        )
-+    }
 +        if (!showContextualTopBar && !showSearchBar && !searchActive) {
 +            IconButton(
 +                onClick = {
@@ -296,7 +136,7 @@ index 75c75dc..d56b530 100644
 +            }
 +        }
 +    }
-+}
+ }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
 index 0f4865b..e006bc4 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
