@@ -3124,3 +3124,17 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
+
+diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/main/res/xml/shortcuts.xml
+--- a/app/smartphone/src/main/res/xml/shortcuts.xml
++++ b/app/smartphone/src/main/res/xml/shortcuts.xml
+@@ -10,7 +10,7 @@
+         android:shortcutLongLabel="@string/app_shortcut_channel_recently_long_label"
+         android:shortcutShortLabel="@string/app_shortcut_channel_recently_short_label">
+         <intent
+             android:action="android.intent.action.VIEW"
+-            android:targetClass="com.m3u.business.channel.PlayerActivity"
++            android:targetClass="com.m3u.smartphone.ui.business.channel.PlayerActivity"
+             android:targetPackage="com.m3u.smartphone" >
+             <extra
+                 android:name="shortcut:channel-recently"
