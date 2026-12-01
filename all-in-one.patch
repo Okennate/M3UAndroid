@@ -391,17 +391,21 @@ index 8af5bef..101530c 100644
      isPanelExpanded: Boolean,
      brightness: Float,
      volume: Float,
-@@ -437,14 +468,17 @@ private fun ChannelPlayer(
+@@ -437,14 +468,21 @@ private fun ChannelPlayer(
          }
      }
      Box(modifier) {
-+        // In landscape with the panel closed, stretch the video to fill the whole screen so
-+        // nothing is cropped (the picture may be slightly distorted).
++        // Use the full landscape area; Auto selects Adaptive in portrait and Clip in landscape.
 +        val fillScreen = !useVertical && !isPanelExpanded
++        val effectiveClipMode = if (clipMode == ClipMode.AUTO) {
++            if (useVertical) ClipMode.ADAPTIVE else ClipMode.CLIP
++        } else {
++            clipMode
++        }
          val state = rememberPlayerState(
              player = playerState.player,
 -            clipMode = clipMode
-+            clipMode = if (fillScreen) ClipMode.STRETCHED else clipMode
++            clipMode = effectiveClipMode
          )
          Player(
              state = state,
@@ -2973,3 +2977,35 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
+diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
+index 7ab6528..0000000 100644
+--- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
++++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
+@@ -14,5 +14,6 @@ annotation class ClipMode {
+         const val ADAPTIVE = 0
+         const val CLIP = 1
+         const val STRETCHED = 2
++        const val AUTO = 3
+     }
+ }
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
+index ec6c300..0000000 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
+@@ -219,13 +219,15 @@ internal fun AppearanceFragment(
+                     ClipMode.ADAPTIVE -> stringResource(string.feat_setting_clip_mode_adaptive)
+                     ClipMode.CLIP -> stringResource(string.feat_setting_clip_mode_clip)
+                     ClipMode.STRETCHED -> stringResource(string.feat_setting_clip_mode_stretched)
++                    ClipMode.AUTO -> "Auto"
+                     else -> ""
+                 }.title(),
+                 onClick = {
+                     clipMode = when (clipMode) {
+                         ClipMode.ADAPTIVE -> ClipMode.CLIP
+                         ClipMode.CLIP -> ClipMode.STRETCHED
+-                        ClipMode.STRETCHED -> ClipMode.ADAPTIVE
++                        ClipMode.STRETCHED -> ClipMode.AUTO
++                        ClipMode.AUTO -> ClipMode.ADAPTIVE
+                         else -> ClipMode.ADAPTIVE
+                     }
+                 }
