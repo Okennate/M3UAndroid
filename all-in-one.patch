@@ -3051,7 +3051,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
  import androidx.compose.foundation.layout.Box
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.Stable
-@@ -21,11 +20,11 @@
+@@ -21,15 +20,15 @@
  fun PullPanelLayout(
      panel: @Composable () -> Unit,
      content: @Composable () -> Unit,
