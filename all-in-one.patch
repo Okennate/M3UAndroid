@@ -70,6 +70,81 @@ index 0f4865b..e006bc4 100644
                  )
              }
          }
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
+new file mode 100644
+index 0000000..14ed5f2
+--- /dev/null
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
+@@ -0,0 +1,69 @@
++package com.m3u.smartphone.ui
++
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
++import androidx.compose.ui.input.nestedscroll.NestedScrollSource
++
++/**
++ * Decides when the search bar / bottom navigation should hide or reveal while a list scrolls.
++ *
++ * Every toggle is expensive: the search bar animates its height (re-measuring the whole content
++ * area each frame), the bottom bar slides, and the glass backdrop capture of the content is
++ * switched on or off. So instead of flipping on any 1px direction change, the bars
++ *  - hide only after [hideDistance] of continuous downward scrolling, and
++ *  - reveal only after [showDistance] of continuous upward scrolling.
++ * Reversing direction restarts the count, so small jitters never toggle anything.
++ */
++internal class HideOnScrollTracker(
++    private val hideDistance: Float,
++    private val showDistance: Float,
++) {
++    // negative = scrolling down (content moving up), positive = scrolling up
++    private var travelled = 0f
++
++    fun reset() {
++        travelled = 0f
++    }
++
++    /** Returns the new visibility when it should change, or null to keep the current one. */
++    fun onScrolled(deltaY: Float, visible: Boolean): Boolean? {
++        if (deltaY == 0f) return null
++        if ((deltaY > 0f) != (travelled > 0f)) travelled = 0f
++        travelled += deltaY
++        return when {
++            visible && travelled <= -hideDistance -> false.also { travelled = 0f }
++            !visible && travelled >= showDistance -> true.also { travelled = 0f }
++            else -> null
++        }
++    }
++}
++
++internal class HideOnScrollConnection(
++    private val tracker: HideOnScrollTracker,
++    private val isEnabled: () -> Boolean,
++    private val isVisible: () -> Boolean,
++    private val setVisible: (Boolean) -> Unit,
++) : NestedScrollConnection {
++    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
++        if (!isEnabled()) {
++            tracker.reset()
++            return Offset.Zero
++        }
++        tracker.onScrolled(available.y, isVisible())?.let(setVisible)
++        return Offset.Zero
++    }
++
++    override fun onPostScroll(
++        consumed: Offset,
++        available: Offset,
++        source: NestedScrollSource,
++    ): Offset {
++        // The list had nothing left to scroll upwards: it is at the top, so always bring the
++        // bars back, even if the user has not scrolled up far enough to reveal them.
++        if (isEnabled() && available.y > 0f && !isVisible()) {
++            tracker.reset()
++            setVisible(true)
++        }
++        return Offset.Zero
++    }
++}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt
 index d49035f..fcae3a3 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt
@@ -663,6 +738,67 @@ index 930b30e..d9d1577 100644
                          onPressed = { onProgrammePressed(programme) }
                      )
                  } else {
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
+new file mode 100644
+index 0000000..5453e15
+--- /dev/null
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
+@@ -0,0 +1,55 @@
++package com.m3u.smartphone.ui.business.channel.components
++
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.media3.common.MediaItem
++import androidx.media3.common.Player
++import androidx.media3.common.Tracks
++import androidx.media3.common.VideoSize
++import androidx.media3.exoplayer.ExoPlayer
++
++/**
++ * Returns a label such as "180 kbps · 240p" for the video that is currently playing,
++ * or null while nothing has been decoded yet (or for audio-only streams).
++ * When the stream does not declare a bitrate, only the resolution is returned ("240p").
++ * The label is cleared when the media item changes so it never shows the previous channel's quality.
++ */
++@Composable
++internal fun rememberVideoQualityLabel(player: Player?): String? {
++    var label by remember(player) { mutableStateOf<String?>(null) }
++    DisposableEffect(player) {
++        if (player == null) {
++            label = null
++            return@DisposableEffect onDispose {}
++        }
++        fun update() {
++            val format = (player as? ExoPlayer)?.videoFormat
++            val height = format?.height?.takeIf { it > 0 }
++                ?: player.videoSize.height.takeIf { it > 0 }
++            val kbps = format?.bitrate?.takeIf { it > 0 }?.div(1000)
++            label = height?.let { h ->
++                if (kbps != null) "$kbps kbps · ${h}p" else "${h}p"
++            }
++        }
++
++        val listener = object : Player.Listener {
++            override fun onVideoSizeChanged(videoSize: VideoSize) = update()
++            override fun onTracksChanged(tracks: Tracks) = update()
++            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
++                label = null
++            }
++
++            override fun onPlaybackStateChanged(playbackState: Int) {
++                if (playbackState == Player.STATE_IDLE) label = null else update()
++            }
++        }
++        player.addListener(listener)
++        update()
++        onDispose { player.removeListener(listener) }
++    }
++    return label
++}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt
 index e00e0dc..61883d0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt
@@ -1143,7 +1279,7 @@ index 336a485..1552918 100644
      implementation(libs.androidx.core.ktx)
  
 diff --git a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
-index fa5543a..a1ac3cb 100644
+index fa5543a..2c3bb9b 100644
 --- a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 +++ b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 @@ -21,6 +21,7 @@ import com.m3u.core.foundation.wrapper.Resource
@@ -1172,6 +1308,18 @@ index fa5543a..a1ac3cb 100644
      val zapping: StateFlow<Channel?> = combine(
          settings.flowOf(PreferencesKeys.ZAPPING_MODE),
          playerManager.channel
+@@ -123,6 +135,11 @@ class FavoriteViewModel @Inject constructor(
+                 )
+                 .build()
+             ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
++            // Also offer to pin it on the home screen (launcher shows a confirmation dialog).
++            // Launchers without pin support still get the dynamic shortcut above.
++            if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
++                ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
++            }
+         }
+     }
+ 
 diff --git a/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt b/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt
 index 1d5aeea..efff500 100644
 --- a/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt
@@ -1198,6 +1346,22 @@ index 1d5aeea..efff500 100644
          .flowOn(Dispatchers.IO)
          .stateIn(
              scope = viewModelScope,
+diff --git a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
+index 381dc7a..55fb8ac 100644
+--- a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
++++ b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
+@@ -230,6 +230,11 @@ class PlaylistViewModel @Inject constructor(
+                 )
+                 .build()
+             ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
++            // Also offer to pin it on the home screen (launcher shows a confirmation dialog).
++            // Launchers without pin support still get the dynamic shortcut above.
++            if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
++                ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
++            }
+         }
+     }
+ 
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
 index 7ab6528..90a986a 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
@@ -1209,6 +1373,117 @@ index 7ab6528..90a986a 100644
 +        const val AUTO = 3
      }
  }
+diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
+new file mode 100644
+index 0000000..020e53c
+--- /dev/null
++++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
+@@ -0,0 +1,105 @@
++package com.m3u.core.foundation.architecture.preferences
++
++/**
++ * Presets for how much video is downloaded ahead of time.
++ * A bigger buffer rides out longer connection drops, but starts slower.
++ */
++@Target(
++    AnnotationTarget.CLASS,
++    AnnotationTarget.PROPERTY,
++    AnnotationTarget.VALUE_PARAMETER,
++    AnnotationTarget.TYPE
++)
++@Retention(AnnotationRetention.SOURCE)
++annotation class BufferSize {
++    companion object {
++        const val NORMAL = 0
++        const val MEDIUM = 1
++        const val LARGE = 2
++        const val MAX = 3
++
++        val ORDER = intArrayOf(NORMAL, MEDIUM, LARGE, MAX)
++
++        fun next(current: Int): Int =
++            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
++
++        /** min, max, buffer-for-playback, buffer-for-playback-after-stall (all in ms) */
++        fun durations(value: Int): IntArray = when (value) {
++            MEDIUM -> intArrayOf(25_000, 60_000, 3_000, 8_000)
++            LARGE -> intArrayOf(40_000, 100_000, 5_000, 12_000)
++            MAX -> intArrayOf(60_000, 150_000, 8_000, 15_000)
++            else -> intArrayOf(10_000, 20_000, 2_000, 5_000)
++        }
++    }
++}
++
++/** How long the app waits for a slow server before giving up. */
++@Target(
++    AnnotationTarget.CLASS,
++    AnnotationTarget.PROPERTY,
++    AnnotationTarget.VALUE_PARAMETER,
++    AnnotationTarget.TYPE
++)
++@Retention(AnnotationRetention.SOURCE)
++annotation class NetworkTimeout {
++    companion object {
++        /** Keep the app's normal client timeouts. */
++        const val DEFAULT = 0
++        const val LONG = 1
++        const val LONGER = 2
++
++        val ORDER = intArrayOf(DEFAULT, LONG, LONGER)
++
++        fun next(current: Int): Int =
++            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
++
++        /** connect and read timeouts in seconds, or null to keep the defaults */
++        fun seconds(value: Int): Pair<Long, Long>? = when (value) {
++            LONG -> 20L to 30L
++            LONGER -> 30L to 60L
++            else -> null
++        }
++    }
++}
++
++/** How many times a failed chunk download is retried before an error is shown. */
++@Target(
++    AnnotationTarget.CLASS,
++    AnnotationTarget.PROPERTY,
++    AnnotationTarget.VALUE_PARAMETER,
++    AnnotationTarget.TYPE
++)
++@Retention(AnnotationRetention.SOURCE)
++annotation class RetryCount {
++    companion object {
++        const val DEFAULT = 8
++        const val MORE = 12
++        const val MAX = 20
++
++        val ORDER = intArrayOf(DEFAULT, MORE, MAX)
++
++        fun next(current: Int): Int =
++            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
++    }
++}
++
++/** How far behind the live edge live channels are played, in seconds. */
++@Target(
++    AnnotationTarget.CLASS,
++    AnnotationTarget.PROPERTY,
++    AnnotationTarget.VALUE_PARAMETER,
++    AnnotationTarget.TYPE
++)
++@Retention(AnnotationRetention.SOURCE)
++annotation class LiveDelay {
++    companion object {
++        const val DEFAULT = 20
++        const val MORE = 30
++        const val MAX = 45
++
++        val ORDER = intArrayOf(DEFAULT, MORE, MAX)
++
++        fun next(current: Int): Int =
++            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
++    }
++}
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 index 09f87c1..35690d3 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
@@ -1261,6 +1536,54 @@ index 09f87c1..35690d3 100644
      val CLOCK_MODE = booleanPreferencesKey("12h-clock-mode")
      val REMOTE_CONTROL = booleanPreferencesKey("remote-control")
  
+diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
+new file mode 100644
+index 0000000..088a095
+--- /dev/null
++++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
+@@ -0,0 +1,42 @@
++package com.m3u.core.foundation.architecture.preferences
++
++@Target(
++    AnnotationTarget.CLASS,
++    AnnotationTarget.PROPERTY,
++    AnnotationTarget.VALUE_PARAMETER,
++    AnnotationTarget.TYPE
++)
++@Retention(AnnotationRetention.SOURCE)
++annotation class VideoQuality {
++    companion object {
++        /** No cap: the player picks the best quality the network allows. */
++        const val AUTO = 0
++
++        // Values are the maximum video height in pixels.
++        const val P240 = 240
++        const val P360 = 360
++        const val P480 = 480
++        const val P720 = 720
++        const val P1080 = 1080
++
++        /** Always play the lowest-bitrate track the stream offers (no fixed height cap). */
++        const val LOWEST = -1
++
++        val ORDER = intArrayOf(AUTO, P1080, P720, P480, P360, P240, LOWEST)
++
++        fun next(current: Int): Int {
++            val index = ORDER.indexOf(current)
++            return ORDER[(index + 1).mod(ORDER.size)]
++        }
++
++        /** Rough bitrate ceiling for each height; null means unlimited. */
++        fun maxBitrate(quality: Int): Int? = when (quality) {
++            P240 -> 300_000
++            P360 -> 700_000
++            P480 -> 1_200_000
++            P720 -> 2_500_000
++            P1080 -> 5_000_000
++            else -> null
++        }
++    }
++}
 diff --git a/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt b/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt
 index 7e8d2e6..2a8a053 100644
 --- a/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt
@@ -2248,6 +2571,189 @@ index 64923da..8c4671c 100644
  fun VideoSize.toRect(): Rect {
      return Rect(0, 0, width, height)
  }
+diff --git a/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
+new file mode 100644
+index 0000000..3367c89
+--- /dev/null
++++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
+@@ -0,0 +1,125 @@
++package com.m3u.data.service.internal
++
++import android.content.Context
++import android.net.Uri
++import androidx.media3.common.C
++import androidx.media3.datasource.DataSink
++import androidx.media3.datasource.DataSource
++import androidx.media3.datasource.DataSpec
++import androidx.media3.datasource.TeeDataSource
++import androidx.media3.exoplayer.hls.HlsDataSourceFactory
++import kotlinx.coroutines.flow.MutableStateFlow
++import java.io.BufferedOutputStream
++import java.io.IOException
++import java.io.OutputStream
++
++/**
++ * Saves the raw bytes of the stream the player is already downloading.
++ * There is no second download and no re-encoding, so recording costs no extra data.
++ */
++internal class StreamRecorder(private val context: Context) {
++    private val lock = Any()
++    private var output: OutputStream? = null
++
++    val isRecording = MutableStateFlow(false)
++
++    fun start(): Boolean {
++        stop()
++        return try {
++            // Android 10+ supports writing directly to the public Downloads folder
++            // through MediaStore, without a storage permission or folder picker.
++            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
++                return false
++            }
++
++            val values = android.content.ContentValues().apply {
++                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
++                    "recording-${System.currentTimeMillis()}.ts")
++                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp2t")
++                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
++                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/m3u")
++            }
++            val uri = context.contentResolver.insert(
++                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
++                values
++            ) ?: return false
++
++            val stream = context.contentResolver.openOutputStream(uri, "w")
++            if (stream == null) {
++                context.contentResolver.delete(uri, null, null)
++                return false
++            }
++
++            synchronized(lock) {
++                output = BufferedOutputStream(stream, 64 * 1024)
++            }
++            isRecording.value = true
++            true
++        } catch (e: Exception) {
++            false
++        }
++    }
++
++    fun stop() {
++        synchronized(lock) {
++            try {
++                output?.flush()
++                output?.close()
++            } catch (_: IOException) {
++            }
++            output = null
++        }
++        isRecording.value = false
++    }
++
++    fun write(buffer: ByteArray, offset: Int, length: Int) {
++        synchronized(lock) {
++            val stream = output ?: return
++            try {
++                stream.write(buffer, offset, length)
++            } catch (_: IOException) {
++                // Disk full or file gone: stop quietly instead of breaking playback.
++                try {
++                    stream.close()
++                } catch (_: IOException) {
++                }
++                output = null
++                isRecording.value = false
++            }
++        }
++    }
++}
++
++private class RecordingDataSink(private val recorder: StreamRecorder) : DataSink {
++    override fun open(dataSpec: DataSpec) {}
++
++    override fun write(buffer: ByteArray, offset: Int, length: Int) {
++        recorder.write(buffer, offset, length)
++    }
++
++    override fun close() {}
++}
++
++/** For plain (non-HLS) streams such as a direct .ts link. */
++internal class RecordingDataSourceFactory(
++    private val upstream: DataSource.Factory,
++    private val recorder: StreamRecorder,
++) : DataSource.Factory {
++    override fun createDataSource(): DataSource =
++        TeeDataSource(upstream.createDataSource(), RecordingDataSink(recorder))
++}
++
++/** For HLS: only the video segments are recorded, not playlists or keys. */
++internal class RecordingHlsDataSourceFactory(
++    private val upstream: DataSource.Factory,
++    private val recorder: StreamRecorder,
++) : HlsDataSourceFactory {
++    override fun createDataSource(dataType: Int): DataSource {
++        val source = upstream.createDataSource()
++        return if (dataType == C.DATA_TYPE_MEDIA) {
++            TeeDataSource(source, RecordingDataSink(recorder))
++        } else {
++            source
++        }
++    }
++}
+diff --git a/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
+new file mode 100644
+index 0000000..074e890
+--- /dev/null
++++ b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
+@@ -0,0 +1,46 @@
++package com.m3u.data.service.internal
++
++import java.util.concurrent.ConcurrentHashMap
++
++/**
++ * Decides when a channel thumbnail is worth capturing again.
++ *
++ * Capturing a thumbnail opens the live stream and decodes a frame, which costs network, CPU and
++ * battery, so it must not run for every channel every time it scrolls into view:
++ *  - a thumbnail younger than [maxAgeMs] is reused as is;
++ *  - a stream that just failed is not retried for [retryAfterFailureMs].
++ */
++internal class ThumbnailRefreshPolicy(
++    private val maxAgeMs: Long = DEFAULT_MAX_AGE_MS,
++    private val retryAfterFailureMs: Long = DEFAULT_RETRY_AFTER_FAILURE_MS,
++    private val maxTrackedFailures: Int = MAX_TRACKED_FAILURES,
++) {
++    private val failedAt = ConcurrentHashMap<String, Long>()
++
++    fun isFresh(lastModifiedMs: Long, nowMs: Long): Boolean =
++        lastModifiedMs > 0L && nowMs - lastModifiedMs in 0 until maxAgeMs
++
++    fun isBackedOff(url: String, nowMs: Long): Boolean {
++        val failed = failedAt[url] ?: return false
++        if (nowMs - failed !in 0 until retryAfterFailureMs) {
++            failedAt.remove(url)
++            return false
++        }
++        return true
++    }
++
++    fun recordFailure(url: String, nowMs: Long) {
++        if (failedAt.size >= maxTrackedFailures) failedAt.clear()
++        failedAt[url] = nowMs
++    }
++
++    fun recordSuccess(url: String) {
++        failedAt.remove(url)
++    }
++
++    companion object {
++        const val DEFAULT_MAX_AGE_MS = 6L * 60 * 60 * 1000
++        const val DEFAULT_RETRY_AFTER_FAILURE_MS = 10L * 60 * 1000
++        const val MAX_TRACKED_FAILURES = 2_000
++    }
++}
 diff --git a/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt b/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt
 index 9aee389..10f3e3b 100644
 --- a/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt
@@ -2618,481 +3124,3 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
-diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
-new file mode 100644
-index 0000000..14ed5f2
---- /dev/null
-+++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
-@@ -0,0 +1,69 @@
-+package com.m3u.smartphone.ui
-+
-+import androidx.compose.ui.geometry.Offset
-+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-+
-+/**
-+ * Decides when the search bar / bottom navigation should hide or reveal while a list scrolls.
-+ *
-+ * Every toggle is expensive: the search bar animates its height (re-measuring the whole content
-+ * area each frame), the bottom bar slides, and the glass backdrop capture of the content is
-+ * switched on or off. So instead of flipping on any 1px direction change, the bars
-+ *  - hide only after [hideDistance] of continuous downward scrolling, and
-+ *  - reveal only after [showDistance] of continuous upward scrolling.
-+ * Reversing direction restarts the count, so small jitters never toggle anything.
-+ */
-+internal class HideOnScrollTracker(
-+    private val hideDistance: Float,
-+    private val showDistance: Float,
-+) {
-+    // negative = scrolling down (content moving up), positive = scrolling up
-+    private var travelled = 0f
-+
-+    fun reset() {
-+        travelled = 0f
-+    }
-+
-+    /** Returns the new visibility when it should change, or null to keep the current one. */
-+    fun onScrolled(deltaY: Float, visible: Boolean): Boolean? {
-+        if (deltaY == 0f) return null
-+        if ((deltaY > 0f) != (travelled > 0f)) travelled = 0f
-+        travelled += deltaY
-+        return when {
-+            visible && travelled <= -hideDistance -> false.also { travelled = 0f }
-+            !visible && travelled >= showDistance -> true.also { travelled = 0f }
-+            else -> null
-+        }
-+    }
-+}
-+
-+internal class HideOnScrollConnection(
-+    private val tracker: HideOnScrollTracker,
-+    private val isEnabled: () -> Boolean,
-+    private val isVisible: () -> Boolean,
-+    private val setVisible: (Boolean) -> Unit,
-+) : NestedScrollConnection {
-+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-+        if (!isEnabled()) {
-+            tracker.reset()
-+            return Offset.Zero
-+        }
-+        tracker.onScrolled(available.y, isVisible())?.let(setVisible)
-+        return Offset.Zero
-+    }
-+
-+    override fun onPostScroll(
-+        consumed: Offset,
-+        available: Offset,
-+        source: NestedScrollSource,
-+    ): Offset {
-+        // The list had nothing left to scroll upwards: it is at the top, so always bring the
-+        // bars back, even if the user has not scrolled up far enough to reveal them.
-+        if (isEnabled() && available.y > 0f && !isVisible()) {
-+            tracker.reset()
-+            setVisible(true)
-+        }
-+        return Offset.Zero
-+    }
-+}
-diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
-new file mode 100644
-index 0000000..5453e15
---- /dev/null
-+++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
-@@ -0,0 +1,55 @@
-+package com.m3u.smartphone.ui.business.channel.components
-+
-+import androidx.compose.runtime.Composable
-+import androidx.compose.runtime.DisposableEffect
-+import androidx.compose.runtime.getValue
-+import androidx.compose.runtime.mutableStateOf
-+import androidx.compose.runtime.remember
-+import androidx.compose.runtime.setValue
-+import androidx.media3.common.MediaItem
-+import androidx.media3.common.Player
-+import androidx.media3.common.Tracks
-+import androidx.media3.common.VideoSize
-+import androidx.media3.exoplayer.ExoPlayer
-+
-+/**
-+ * Returns a label such as "180 kbps · 240p" for the video that is currently playing,
-+ * or null while nothing has been decoded yet (or for audio-only streams).
-+ * When the stream does not declare a bitrate, only the resolution is returned ("240p").
-+ * The label is cleared when the media item changes so it never shows the previous channel's quality.
-+ */
-+@Composable
-+internal fun rememberVideoQualityLabel(player: Player?): String? {
-+    var label by remember(player) { mutableStateOf<String?>(null) }
-+    DisposableEffect(player) {
-+        if (player == null) {
-+            label = null
-+            return@DisposableEffect onDispose {}
-+        }
-+        fun update() {
-+            val format = (player as? ExoPlayer)?.videoFormat
-+            val height = format?.height?.takeIf { it > 0 }
-+                ?: player.videoSize.height.takeIf { it > 0 }
-+            val kbps = format?.bitrate?.takeIf { it > 0 }?.div(1000)
-+            label = height?.let { h ->
-+                if (kbps != null) "$kbps kbps · ${h}p" else "${h}p"
-+            }
-+        }
-+
-+        val listener = object : Player.Listener {
-+            override fun onVideoSizeChanged(videoSize: VideoSize) = update()
-+            override fun onTracksChanged(tracks: Tracks) = update()
-+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-+                label = null
-+            }
-+
-+            override fun onPlaybackStateChanged(playbackState: Int) {
-+                if (playbackState == Player.STATE_IDLE) label = null else update()
-+            }
-+        }
-+        player.addListener(listener)
-+        update()
-+        onDispose { player.removeListener(listener) }
-+    }
-+    return label
-+}
-diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
-new file mode 100644
-index 0000000..020e53c
---- /dev/null
-+++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
-@@ -0,0 +1,105 @@
-+package com.m3u.core.foundation.architecture.preferences
-+
-+/**
-+ * Presets for how much video is downloaded ahead of time.
-+ * A bigger buffer rides out longer connection drops, but starts slower.
-+ */
-+@Target(
-+    AnnotationTarget.CLASS,
-+    AnnotationTarget.PROPERTY,
-+    AnnotationTarget.VALUE_PARAMETER,
-+    AnnotationTarget.TYPE
-+)
-+@Retention(AnnotationRetention.SOURCE)
-+annotation class BufferSize {
-+    companion object {
-+        const val NORMAL = 0
-+        const val MEDIUM = 1
-+        const val LARGE = 2
-+        const val MAX = 3
-+
-+        val ORDER = intArrayOf(NORMAL, MEDIUM, LARGE, MAX)
-+
-+        fun next(current: Int): Int =
-+            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
-+
-+        /** min, max, buffer-for-playback, buffer-for-playback-after-stall (all in ms) */
-+        fun durations(value: Int): IntArray = when (value) {
-+            MEDIUM -> intArrayOf(25_000, 60_000, 3_000, 8_000)
-+            LARGE -> intArrayOf(40_000, 100_000, 5_000, 12_000)
-+            MAX -> intArrayOf(60_000, 150_000, 8_000, 15_000)
-+            else -> intArrayOf(10_000, 20_000, 2_000, 5_000)
-+        }
-+    }
-+}
-+
-+/** How long the app waits for a slow server before giving up. */
-+@Target(
-+    AnnotationTarget.CLASS,
-+    AnnotationTarget.PROPERTY,
-+    AnnotationTarget.VALUE_PARAMETER,
-+    AnnotationTarget.TYPE
-+)
-+@Retention(AnnotationRetention.SOURCE)
-+annotation class NetworkTimeout {
-+    companion object {
-+        /** Keep the app's normal client timeouts. */
-+        const val DEFAULT = 0
-+        const val LONG = 1
-+        const val LONGER = 2
-+
-+        val ORDER = intArrayOf(DEFAULT, LONG, LONGER)
-+
-+        fun next(current: Int): Int =
-+            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
-+
-+        /** connect and read timeouts in seconds, or null to keep the defaults */
-+        fun seconds(value: Int): Pair<Long, Long>? = when (value) {
-+            LONG -> 20L to 30L
-+            LONGER -> 30L to 60L
-+            else -> null
-+        }
-+    }
-+}
-+
-+/** How many times a failed chunk download is retried before an error is shown. */
-+@Target(
-+    AnnotationTarget.CLASS,
-+    AnnotationTarget.PROPERTY,
-+    AnnotationTarget.VALUE_PARAMETER,
-+    AnnotationTarget.TYPE
-+)
-+@Retention(AnnotationRetention.SOURCE)
-+annotation class RetryCount {
-+    companion object {
-+        const val DEFAULT = 8
-+        const val MORE = 12
-+        const val MAX = 20
-+
-+        val ORDER = intArrayOf(DEFAULT, MORE, MAX)
-+
-+        fun next(current: Int): Int =
-+            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
-+    }
-+}
-+
-+/** How far behind the live edge live channels are played, in seconds. */
-+@Target(
-+    AnnotationTarget.CLASS,
-+    AnnotationTarget.PROPERTY,
-+    AnnotationTarget.VALUE_PARAMETER,
-+    AnnotationTarget.TYPE
-+)
-+@Retention(AnnotationRetention.SOURCE)
-+annotation class LiveDelay {
-+    companion object {
-+        const val DEFAULT = 20
-+        const val MORE = 30
-+        const val MAX = 45
-+
-+        val ORDER = intArrayOf(DEFAULT, MORE, MAX)
-+
-+        fun next(current: Int): Int =
-+            ORDER[(ORDER.indexOf(current) + 1).mod(ORDER.size)]
-+    }
-+}
-diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
-new file mode 100644
-index 0000000..088a095
---- /dev/null
-+++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
-@@ -0,0 +1,42 @@
-+package com.m3u.core.foundation.architecture.preferences
-+
-+@Target(
-+    AnnotationTarget.CLASS,
-+    AnnotationTarget.PROPERTY,
-+    AnnotationTarget.VALUE_PARAMETER,
-+    AnnotationTarget.TYPE
-+)
-+@Retention(AnnotationRetention.SOURCE)
-+annotation class VideoQuality {
-+    companion object {
-+        /** No cap: the player picks the best quality the network allows. */
-+        const val AUTO = 0
-+
-+        // Values are the maximum video height in pixels.
-+        const val P240 = 240
-+        const val P360 = 360
-+        const val P480 = 480
-+        const val P720 = 720
-+        const val P1080 = 1080
-+
-+        /** Always play the lowest-bitrate track the stream offers (no fixed height cap). */
-+        const val LOWEST = -1
-+
-+        val ORDER = intArrayOf(AUTO, P1080, P720, P480, P360, P240, LOWEST)
-+
-+        fun next(current: Int): Int {
-+            val index = ORDER.indexOf(current)
-+            return ORDER[(index + 1).mod(ORDER.size)]
-+        }
-+
-+        /** Rough bitrate ceiling for each height; null means unlimited. */
-+        fun maxBitrate(quality: Int): Int? = when (quality) {
-+            P240 -> 300_000
-+            P360 -> 700_000
-+            P480 -> 1_200_000
-+            P720 -> 2_500_000
-+            P1080 -> 5_000_000
-+            else -> null
-+        }
-+    }
-+}
-diff --git a/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-new file mode 100644
-index 0000000..3367c89
---- /dev/null
-+++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,125 @@
-+package com.m3u.data.service.internal
-+
-+import android.content.Context
-+import android.net.Uri
-+import androidx.media3.common.C
-+import androidx.media3.datasource.DataSink
-+import androidx.media3.datasource.DataSource
-+import androidx.media3.datasource.DataSpec
-+import androidx.media3.datasource.TeeDataSource
-+import androidx.media3.exoplayer.hls.HlsDataSourceFactory
-+import kotlinx.coroutines.flow.MutableStateFlow
-+import java.io.BufferedOutputStream
-+import java.io.IOException
-+import java.io.OutputStream
-+
-+/**
-+ * Saves the raw bytes of the stream the player is already downloading.
-+ * There is no second download and no re-encoding, so recording costs no extra data.
-+ */
-+internal class StreamRecorder(private val context: Context) {
-+    private val lock = Any()
-+    private var output: OutputStream? = null
-+
-+    val isRecording = MutableStateFlow(false)
-+
-+    fun start(): Boolean {
-+        stop()
-+        return try {
-+            // Android 10+ supports writing directly to the public Downloads folder
-+            // through MediaStore, without a storage permission or folder picker.
-+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-+                return false
-+            }
-+
-+            val values = android.content.ContentValues().apply {
-+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
-+                    "recording-${System.currentTimeMillis()}.ts")
-+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp2t")
-+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
-+                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/m3u")
-+            }
-+            val uri = context.contentResolver.insert(
-+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-+                values
-+            ) ?: return false
-+
-+            val stream = context.contentResolver.openOutputStream(uri, "w")
-+            if (stream == null) {
-+                context.contentResolver.delete(uri, null, null)
-+                return false
-+            }
-+
-+            synchronized(lock) {
-+                output = BufferedOutputStream(stream, 64 * 1024)
-+            }
-+            isRecording.value = true
-+            true
-+        } catch (e: Exception) {
-+            false
-+        }
-+    }
-+
-+    fun stop() {
-+        synchronized(lock) {
-+            try {
-+                output?.flush()
-+                output?.close()
-+            } catch (_: IOException) {
-+            }
-+            output = null
-+        }
-+        isRecording.value = false
-+    }
-+
-+    fun write(buffer: ByteArray, offset: Int, length: Int) {
-+        synchronized(lock) {
-+            val stream = output ?: return
-+            try {
-+                stream.write(buffer, offset, length)
-+            } catch (_: IOException) {
-+                // Disk full or file gone: stop quietly instead of breaking playback.
-+                try {
-+                    stream.close()
-+                } catch (_: IOException) {
-+                }
-+                output = null
-+                isRecording.value = false
-+            }
-+        }
-+    }
-+}
-+
-+private class RecordingDataSink(private val recorder: StreamRecorder) : DataSink {
-+    override fun open(dataSpec: DataSpec) {}
-+
-+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
-+        recorder.write(buffer, offset, length)
-+    }
-+
-+    override fun close() {}
-+}
-+
-+/** For plain (non-HLS) streams such as a direct .ts link. */
-+internal class RecordingDataSourceFactory(
-+    private val upstream: DataSource.Factory,
-+    private val recorder: StreamRecorder,
-+) : DataSource.Factory {
-+    override fun createDataSource(): DataSource =
-+        TeeDataSource(upstream.createDataSource(), RecordingDataSink(recorder))
-+}
-+
-+/** For HLS: only the video segments are recorded, not playlists or keys. */
-+internal class RecordingHlsDataSourceFactory(
-+    private val upstream: DataSource.Factory,
-+    private val recorder: StreamRecorder,
-+) : HlsDataSourceFactory {
-+    override fun createDataSource(dataType: Int): DataSource {
-+        val source = upstream.createDataSource()
-+        return if (dataType == C.DATA_TYPE_MEDIA) {
-+            TeeDataSource(source, RecordingDataSink(recorder))
-+        } else {
-+            source
-+        }
-+    }
-+}
-diff --git a/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
-new file mode 100644
-index 0000000..074e890
---- /dev/null
-+++ b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
-@@ -0,0 +1,46 @@
-+package com.m3u.data.service.internal
-+
-+import java.util.concurrent.ConcurrentHashMap
-+
-+/**
-+ * Decides when a channel thumbnail is worth capturing again.
-+ *
-+ * Capturing a thumbnail opens the live stream and decodes a frame, which costs network, CPU and
-+ * battery, so it must not run for every channel every time it scrolls into view:
-+ *  - a thumbnail younger than [maxAgeMs] is reused as is;
-+ *  - a stream that just failed is not retried for [retryAfterFailureMs].
-+ */
-+internal class ThumbnailRefreshPolicy(
-+    private val maxAgeMs: Long = DEFAULT_MAX_AGE_MS,
-+    private val retryAfterFailureMs: Long = DEFAULT_RETRY_AFTER_FAILURE_MS,
-+    private val maxTrackedFailures: Int = MAX_TRACKED_FAILURES,
-+) {
-+    private val failedAt = ConcurrentHashMap<String, Long>()
-+
-+    fun isFresh(lastModifiedMs: Long, nowMs: Long): Boolean =
-+        lastModifiedMs > 0L && nowMs - lastModifiedMs in 0 until maxAgeMs
-+
-+    fun isBackedOff(url: String, nowMs: Long): Boolean {
-+        val failed = failedAt[url] ?: return false
-+        if (nowMs - failed !in 0 until retryAfterFailureMs) {
-+            failedAt.remove(url)
-+            return false
-+        }
-+        return true
-+    }
-+
-+    fun recordFailure(url: String, nowMs: Long) {
-+        if (failedAt.size >= maxTrackedFailures) failedAt.clear()
-+        failedAt[url] = nowMs
-+    }
-+
-+    fun recordSuccess(url: String) {
-+        failedAt.remove(url)
-+    }
-+
-+    companion object {
-+        const val DEFAULT_MAX_AGE_MS = 6L * 60 * 60 * 1000
-+        const val DEFAULT_RETRY_AFTER_FAILURE_MS = 10L * 60 * 1000
-+        const val MAX_TRACKED_FAILURES = 2_000
-+    }
-+}
