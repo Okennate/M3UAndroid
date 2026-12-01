@@ -302,8 +302,9 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 index 8af5bef..101530c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
+@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
  import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.animateFloatAsState
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.fillMaxHeight
 +import androidx.compose.foundation.layout.fillMaxSize
@@ -334,6 +335,13 @@ index 8af5bef..101530c 100644
  import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
  import com.m3u.smartphone.ui.common.helper.LocalHelper
  import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
+@@ -143,1 +145,1 @@
+-    val fraction = pullPanelLayoutState.fraction
++    val fraction by animateFloatAsState(pullPanelLayoutState.fraction)
+@@ -271,2 +273,3 @@
+     PullPanelLayout(
+         state = pullPanelLayoutState,
++        animatedFraction = fraction,
 @@ -97,6 +101,8 @@ fun ChannelRoute(
          rememberPermissionState(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
  
@@ -3043,10 +3051,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
-@@ -1,3 +1,2 @@
- package com.m3u.smartphone.ui.material.components
- 
--import androidx.compose.animation.core.animateFloatAsState
 @@ -21,14 +20,14 @@
  fun PullPanelLayout(
      panel: @Composable () -> Unit,
@@ -3070,18 +3074,3 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
 +            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * animatedFraction).roundToInt())
 +            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * animatedFraction).roundToInt())
          )
-diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
---- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-+++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-@@ -6,3 +6,4 @@
- import androidx.activity.result.contract.ActivityResultContracts
- import androidx.compose.animation.core.animateDpAsState
-+import androidx.compose.animation.core.animateFloatAsState
- import androidx.compose.foundation.layout.Box
-@@ -143,1 +144,1 @@
--    val fraction = pullPanelLayoutState.fraction
-+    val fraction by animateFloatAsState(pullPanelLayoutState.fraction)
-@@ -271,2 +272,3 @@
-     PullPanelLayout(
-         state = pullPanelLayoutState,
-+        animatedFraction = fraction,
