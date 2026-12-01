@@ -20,7 +20,7 @@ index 75c75dc..d56b530 100644
  @Composable
  fun App(
      modifier: Modifier = Modifier,
-@@ -177,14 +177,11 @@ private fun AppImpl(
+@@ -177,19 +179,16 @@ private fun AppImpl(
      val textFieldState = rememberTextFieldState()
      val navigationBackdrop = rememberLayerBackdrop()
      var nestedDetailVisible by remember { mutableStateOf(false) }
@@ -41,7 +41,7 @@ index 75c75dc..d56b530 100644
              Destination.of(entry?.destination?.route)
          }
      }
-@@ -204,21 +206,19 @@ private fun AppImpl(
+@@ -204,26 +206,24 @@ private fun AppImpl(
      val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
          searchBarState.targetValue != SearchBarValue.Collapsed
      val imeVisible = WindowInsets.isImeVisible
@@ -76,7 +76,6 @@ index 75c75dc..d56b530 100644
      }
      val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
      val showBottomNavigation = shouldShowBottomNavigation(
-@@ -223,7 +220,7 @@ private fun AppImpl(
      val showBottomNavigation = shouldShowBottomNavigation(
          mode = navigationMode,
 -        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
@@ -84,13 +83,14 @@ index 75c75dc..d56b530 100644
          isSearchActive = searchActive,
          isImeVisible = imeVisible,
      )
-@@ -335,7 +332,7 @@ private fun AppImpl(
+
+@@ -335,4 +332,4 @@ private fun AppImpl(
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
 -        showSearchBar = searchBarVisible,
 +        showSearchBar = searchActive,
          searchActive = searchActive,
          searchBarScrollConnection = searchBarScrollConnection,
-@@ -596,14 +593,28 @@ private fun AppContent(
+@@ -596,18 +593,31 @@ private fun AppContent(
                  windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
              )
          } else {
