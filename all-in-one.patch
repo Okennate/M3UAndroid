@@ -3128,7 +3128,7 @@ index 8610e14..0ecc1a8 100644
 diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/main/res/xml/shortcuts.xml
 --- a/app/smartphone/src/main/res/xml/shortcuts.xml
 +++ b/app/smartphone/src/main/res/xml/shortcuts.xml
-@@ -10,7 +10,7 @@
+@@ -10,9 +10,9 @@
          android:shortcutLongLabel="@string/app_shortcut_channel_recently_long_label"
          android:shortcutShortLabel="@string/app_shortcut_channel_recently_short_label">
          <intent
