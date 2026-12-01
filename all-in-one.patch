@@ -20,6 +20,27 @@ index 75c75dc..d56b530 100644
  @Composable
  fun App(
      modifier: Modifier = Modifier,
+@@ -177,14 +177,11 @@ private fun AppImpl(
+     val textFieldState = rememberTextFieldState()
+     val navigationBackdrop = rememberLayerBackdrop()
+     var nestedDetailVisible by remember { mutableStateOf(false) }
+-    var searchBarVisible by remember { mutableStateOf(true) }
++    var searchBarVisible by remember { mutableStateOf(false) }
+     val onNestedDetailVisibilityChanged = remember {
+         { visible: Boolean -> nestedDetailVisible = visible }
+     }
+ 
+     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
+     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
+     val entry by navController.currentBackStackEntryAsState()
+-    LaunchedEffect(entry?.destination?.route) {
+-        searchBarVisible = true
+-    }
+     val currentDestination by remember(entry) {
+         derivedStateOf {
+             Destination.of(entry?.destination?.route)
+         }
+     }
 @@ -204,21 +206,19 @@ private fun AppImpl(
      val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
          searchBarState.targetValue != SearchBarValue.Collapsed
@@ -55,27 +76,6 @@ index 75c75dc..d56b530 100644
      }
      val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
      val showBottomNavigation = shouldShowBottomNavigation(
-@@ -177,14 +177,11 @@ private fun AppImpl(
-     val textFieldState = rememberTextFieldState()
-     val navigationBackdrop = rememberLayerBackdrop()
-     var nestedDetailVisible by remember { mutableStateOf(false) }
--    var searchBarVisible by remember { mutableStateOf(true) }
-+    var searchBarVisible by remember { mutableStateOf(false) }
-     val onNestedDetailVisibilityChanged = remember {
-         { visible: Boolean -> nestedDetailVisible = visible }
-     }
- 
-     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
-     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
-     val entry by navController.currentBackStackEntryAsState()
--    LaunchedEffect(entry?.destination?.route) {
--        searchBarVisible = true
--    }
-     val currentDestination by remember(entry) {
-         derivedStateOf {
-             Destination.of(entry?.destination?.route)
-         }
-     }
 @@ -223,7 +220,7 @@ private fun AppImpl(
      val showBottomNavigation = shouldShowBottomNavigation(
          mode = navigationMode,
