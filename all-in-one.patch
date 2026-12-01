@@ -82,7 +82,6 @@ index 75c75dc..d56b530 100644
          isSearchActive = searchActive,
          isImeVisible = imeVisible,
      )
-
 @@ -335,4 +332,4 @@ private fun AppImpl(
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
 -        showSearchBar = searchBarVisible,
@@ -127,7 +126,6 @@ index 75c75dc..d56b530 100644
 +                )
              }
              ExpandedFullScreenSearchBar(
-
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
 index 0f4865b..e006bc4 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
@@ -3197,7 +3195,6 @@ index 8610e14..0ecc1a8 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
-
 diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/main/res/xml/shortcuts.xml
 --- a/app/smartphone/src/main/res/xml/shortcuts.xml
 +++ b/app/smartphone/src/main/res/xml/shortcuts.xml
