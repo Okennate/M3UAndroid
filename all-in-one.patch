@@ -335,10 +335,10 @@ index 8af5bef..101530c 100644
  import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
  import com.m3u.smartphone.ui.common.helper.LocalHelper
  import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
-@@ -143,1 +145,1 @@
+@@ -143,1 +152,1 @@
 -    val fraction = pullPanelLayoutState.fraction
 +    val fraction by animateFloatAsState(pullPanelLayoutState.fraction)
-@@ -271,2 +273,3 @@
+@@ -271,2 +280,3 @@
      PullPanelLayout(
          state = pullPanelLayoutState,
 +        animatedFraction = fraction,
