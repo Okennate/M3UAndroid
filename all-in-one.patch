@@ -111,7 +111,7 @@ index 75c75dc..d56b530 100644
                      state = searchBarState,
 +                    colors = SearchBarDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Black),
                      inputField = inputField,
-@@ -610,3 +611,4 @@
+@@ -610,3 +606,4 @@
              ExpandedFullScreenSearchBar(
                  inputField = inputField,
                  state = searchBarState,
