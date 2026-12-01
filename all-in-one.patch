@@ -95,7 +95,7 @@ index 75c75dc..d56b530 100644
          if (showContextualTopBar) {
              TopAppBar(
                  title = {
-@@ -594,13 +595,8 @@
+@@ -594,20 +595,16 @@
                  windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
              )
          } else {
@@ -111,11 +111,14 @@ index 75c75dc..d56b530 100644
                      state = searchBarState,
 +                    colors = SearchBarDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Black),
                      inputField = inputField,
-@@ -613,3 +606,4 @@
+                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+                 )
+             }
              ExpandedFullScreenSearchBar(
                  inputField = inputField,
                  state = searchBarState,
 +                colors = SearchBarDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Black),
+             ) {
 @@ -650,4 +645,25 @@
                  .nestedScroll(searchBarScrollConnection),
          )
