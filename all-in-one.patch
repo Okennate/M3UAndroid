@@ -3092,7 +3092,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
  
      val createRecordFileLauncher =
          rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
-@@ -268,6 +269,7 @@
+@@ -268,5 +269,6 @@
  
      PullPanelLayout(
          state = pullPanelLayoutState,
