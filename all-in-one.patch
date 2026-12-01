@@ -110,11 +110,10 @@ index 75c75dc..d56b530 100644
                  TopSearchBar(
                      state = searchBarState,
                      inputField = inputField,
-@@ -650,4 +645,26 @@
+@@ -650,4 +645,25 @@
                  .nestedScroll(searchBarScrollConnection),
          )
      }
-+        }
 +        if (!showContextualTopBar && !showSearchBar && !searchActive) {
 +            IconButton(
 +                onClick = {
