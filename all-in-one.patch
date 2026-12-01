@@ -3033,7 +3033,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
              modifier = modifier,
  //            windowInsets = WindowInsets(0)
          ) {
-@@ -89,7 +91,7 @@
+@@ -89,5 +91,5 @@
                  state = pagerState,
                  userScrollEnabled = false,
                  verticalAlignment = Alignment.Top,
@@ -3072,7 +3072,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
 -            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * fraction).roundToInt())
 +            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * animatedFraction).roundToInt())
 +            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * animatedFraction).roundToInt())
-
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
@@ -3101,4 +3100,3 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
          enabled = isPanelEnabled,
          aspectRatio = aspectRatio,
          useVertical = useVertical,
-
