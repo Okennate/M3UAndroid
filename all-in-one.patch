@@ -3073,9 +3073,11 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-@@ -9,1 +9,2 @@
+@@ -6,3 +6,4 @@
+ import androidx.activity.result.contract.ActivityResultContracts
  import androidx.compose.animation.core.animateDpAsState
 +import androidx.compose.animation.core.animateFloatAsState
+ import androidx.compose.foundation.layout.Box
 @@ -143,1 +144,1 @@
 -    val fraction = pullPanelLayoutState.fraction
 +    val fraction by animateFloatAsState(pullPanelLayoutState.fraction)
