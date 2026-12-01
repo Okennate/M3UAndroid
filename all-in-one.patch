@@ -395,10 +395,10 @@ index 8af5bef..101530c 100644
          }
      }
      Box(modifier) {
-+        // Use the full landscape area; Auto selects Adaptive in portrait and Clip in landscape.
++        // Use the full landscape area; Auto selects Adaptive in portrait and Stretched in landscape.
 +        val fillScreen = !useVertical && !isPanelExpanded
 +        val effectiveClipMode = if (clipMode == ClipMode.AUTO) {
-+            if (useVertical) ClipMode.ADAPTIVE else ClipMode.CLIP
++            if (useVertical) ClipMode.ADAPTIVE else ClipMode.STRETCHED
 +        } else {
 +            clipMode
 +        }
