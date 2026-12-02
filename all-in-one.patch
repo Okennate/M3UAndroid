@@ -1248,7 +1248,7 @@ index 20362fa..7e100d9 100644
  ): PlayerState {
      return remember(
          player,
-@@ -60,9 +63,30 @@ fun Player(
+@@ -60,8 +63,31 @@ fun Player(
              modifier = modifier,
              factory = { context ->
 -                PlayerView(context).apply {
