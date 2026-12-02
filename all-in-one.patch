@@ -2724,7 +2724,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,182 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -2739,6 +2739,7 @@ index 0000000..3367c89
 +import java.io.BufferedOutputStream
 +import java.io.IOException
 +import java.io.OutputStream
++import java.util.LinkedHashSet
 +
 +/**
 + * Saves the raw bytes of the stream the player is already downloading.
@@ -2749,6 +2750,9 @@ index 0000000..3367c89
 +    private var output: OutputStream? = null
 +    private var recordingUri: Uri? = null
 +    private var sessionId = 0L
++    // Keep a small per-recording history to ignore the same HLS byte range if
++    // the player requests it again. This is deliberately bounded.
++    private val recordedSegments = LinkedHashSet<String>()
 +
 +    val isRecording = MutableStateFlow(false)
 +    val currentSessionId: Long
@@ -2757,6 +2761,7 @@ index 0000000..3367c89
 +    fun start(): Boolean = synchronized(lock) {
 +        finishLocked(publish = true)
 +        sessionId += 1L
++        recordedSegments.clear()
 +        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
 +            return@synchronized false
 +        }
@@ -2815,6 +2820,7 @@ index 0000000..3367c89
 +        val uri = recordingUri
 +        output = null
 +        recordingUri = null
++        recordedSegments.clear()
 +        var closedCleanly = true
 +        try {
 +            stream?.flush()
@@ -2843,6 +2849,19 @@ index 0000000..3367c89
 +        isRecording.value = false
 +    }
 +
++    fun shouldRecordSegment(dataSpec: DataSpec): Boolean = synchronized(lock) {
++        val key = "${dataSpec.uri}|${dataSpec.position}|${dataSpec.length}"
++        if (!recordedSegments.add(key)) return@synchronized false
++        if (recordedSegments.size > 256) {
++            val oldest = recordedSegments.iterator()
++            if (oldest.hasNext()) {
++                oldest.next()
++                oldest.remove()
++            }
++        }
++        true
++    }
++
 +    fun write(buffer: ByteArray, offset: Int, length: Int) {
 +        synchronized(lock) {
 +            val stream = output ?: return
@@ -2859,7 +2878,7 @@ index 0000000..3367c89
 +    override fun open(dataSpec: DataSpec) {}
 +
 +    override fun write(buffer: ByteArray, offset: Int, length: Int) {
-+        recorder.write(buffer, offset, length)
++        if (shouldWrite) recorder.write(buffer, offset, length)
 +    }
 +
 +    override fun close() {}
@@ -2882,7 +2901,7 @@ index 0000000..3367c89
 +    override fun createDataSource(dataType: Int): DataSource {
 +        val source = upstream.createDataSource()
 +        return if (dataType == C.DATA_TYPE_MEDIA) {
-+            TeeDataSource(source, RecordingDataSink(recorder))
++            TeeDataSource(source, RecordingDataSink(recorder, deduplicateSegments = true))
 +        } else {
 +            source
 +        }
