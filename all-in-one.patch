@@ -1283,7 +1283,7 @@ index 20362fa..7e100d9 100644
 +                }
 +            }
          },
-     update = { view ->
+         update = { view ->
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 index d7e3b59..fa3a00c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
