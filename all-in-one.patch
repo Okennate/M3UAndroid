@@ -3354,6 +3354,19 @@ index 2dcee98..acee0db 100644
              ) {
                  BackHandler {
                      coroutineScope.launch {
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
+index 25a6169..a594b14 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
+@@ -279,7 +279,7 @@ fun ChannelRoute(
+     PullPanelLayout(
+         state = pullPanelLayoutState,
+         animatedFraction = fraction,
+-        panelSpacing = if (useVertical) 56.dp else 0.dp,
++        panelSpacing = 0.dp,
+         enabled = isPanelEnabled,
+         aspectRatio = aspectRatio,
+         useVertical = useVertical,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
 index b4abe1d..6e32d0e 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
