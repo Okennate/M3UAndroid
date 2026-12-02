@@ -631,7 +631,7 @@ index 0660a17..006085d 100644
              onDismissRequest = onDismiss,
 +            scrimColor = Color.Transparent,
 -            modifier = modifier,
-+            modifier = modifier,
++            modifier = modifier.offset(y = 10.dp),
  //            windowInsets = WindowInsets(0)
          ) {
 @@ -90,7 +92,7 @@ internal fun FormatsBottomSheet(
