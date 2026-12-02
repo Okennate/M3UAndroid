@@ -2724,7 +2724,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,189 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -2874,8 +2874,15 @@ index 0000000..3367c89
 +    }
 +}
 +
-+private class RecordingDataSink(private val recorder: StreamRecorder) : DataSink {
-+    override fun open(dataSpec: DataSpec) {}
++private class RecordingDataSink(
++    private val recorder: StreamRecorder,
++    private val deduplicateSegments: Boolean = false,
++) : DataSink {
++    private var shouldWrite = true
++
++    override fun open(dataSpec: DataSpec) {
++        shouldWrite = !deduplicateSegments || recorder.shouldRecordSegment(dataSpec)
++    }
 +
 +    override fun write(buffer: ByteArray, offset: Int, length: Int) {
 +        if (shouldWrite) recorder.write(buffer, offset, length)
