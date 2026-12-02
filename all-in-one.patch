@@ -457,12 +457,12 @@ index 8af5bef..01989a3 100644
  
      val createRecordFileLauncher =
          rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
-@@ -269,12 +278,14 @@ fun ChannelRoute(
+@@ -269,12 +278,15 @@ fun ChannelRoute(
  
      PullPanelLayout(
          state = pullPanelLayoutState,
 +        animatedFraction = fraction,
-        panelSpacing = if (useVertical) 56.dp else 0.dp,
++        panelSpacing = if (useVertical) 56.dp else 0.dp,
          enabled = isPanelEnabled,
          aspectRatio = aspectRatio,
          useVertical = useVertical,
