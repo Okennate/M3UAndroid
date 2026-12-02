@@ -3223,3 +3223,54 @@ diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/
 -            android:targetClass="com.m3u.business.channel.PlayerActivity"
 +            android:targetClass="com.m3u.smartphone.ui.business.channel.PlayerActivity"
              android:targetPackage="com.m3u.smartphone" >
+
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+@@ -625,6 +625,7 @@
+                 ChannelGallery(
+                     state = state,
+                     rowCount = 1,
++                    plainList = true,
+                     channels = channels,
+                     zapping = null,
+                     recently = false,
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
+@@ -45,6 +45,7 @@ internal fun ChannelGallery(
+     modifier: Modifier = Modifier,
+-    contentPadding: PaddingValues = PaddingValues(0.dp)
++    contentPadding: PaddingValues = PaddingValues(0.dp),
++    plainList: Boolean = false,
+ ) {
+@@ -124,6 +125,7 @@
+                         onClick = { onClick(channel) },
+                         onLongClick = { onLongClick(channel) },
++                        plainList = plainList,
+                         modifier = Modifier.fillMaxWidth()
+                     )
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
+@@ -89,7 +89,8 @@ internal fun ChannelItem(
+     programme: Programme?,
+     modifier: Modifier = Modifier,
+-    isVodOrSeriesPlaylist: Boolean = true
++    isVodOrSeriesPlaylist: Boolean = true,
++    plainList: Boolean = false,
+ ) {
+@@ -100,10 +101,10 @@
+-    OutlinedCard(
++    OutlinedCard(
+         modifier = Modifier.semantics(mergeDescendants = true) { },
+-        border = CardDefaults.outlinedCardBorder(zapping),
+-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
+-        shape = AbsoluteSmoothCornerShape(spacing.medium, 65)
++        border = if (plainList) null else CardDefaults.outlinedCardBorder(zapping),
++        colors = CardDefaults.cardColors(
++            containerColor = if (plainList) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
++        ),
++        shape = if (plainList) androidx.compose.ui.graphics.RectangleShape else AbsoluteSmoothCornerShape(spacing.medium, 65)
+     ) {
+
