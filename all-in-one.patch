@@ -3274,3 +3274,21 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlis
 +        shape = if (plainList) androidx.compose.ui.graphics.RectangleShape else AbsoluteSmoothCornerShape(spacing.medium, 65)
      ) {
 
+
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+@@ -24,2 +24,4 @@
+ import androidx.compose.foundation.layout.safeDrawing
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+@@ -320,5 +321,7 @@
+
+     Box(
+-        modifier = modifier.fillMaxSize(),
++        modifier = modifier
++            .fillMaxSize()
++            .windowInsetsPadding(WindowInsets.statusBars),
+     ) {
+         when (navigationMode) {
