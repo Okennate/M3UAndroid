@@ -3255,7 +3255,6 @@ diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/
 -            android:targetClass="com.m3u.business.channel.PlayerActivity"
 +            android:targetClass="com.m3u.smartphone.ui.business.channel.PlayerActivity"
              android:targetPackage="com.m3u.smartphone" >
-
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
@@ -3305,8 +3304,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlis
 +        ),
 +        shape = if (plainList) androidx.compose.ui.graphics.RectangleShape else AbsoluteSmoothCornerShape(spacing.medium, 65)
      ) {
-
-
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
@@ -3324,7 +3321,6 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/sma
 +            .windowInsetsPadding(WindowInsets.statusBars),
      ) {
          when (navigationMode) {
-
 diff --git a/app/smartphone/src/main/res/layout/view_player_texture.xml b/app/smartphone/src/main/res/layout/view_player_texture.xml
 new file mode 100644
 index 0000000..1111111
