@@ -77,8 +77,7 @@ index 75c75dc..d56b530 100644
      val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
      val showBottomNavigation = shouldShowBottomNavigation(
          mode = navigationMode,
--        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
-+        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
+         isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
          isSearchActive = searchActive,
          isImeVisible = imeVisible,
      )
