@@ -635,14 +635,6 @@ index 0660a17..006085d 100644
 +            modifier = modifier.offset(y = 10.dp),
  //            windowInsets = WindowInsets(0)
          ) {
-@@ -90,7 +93,7 @@ internal fun FormatsBottomSheet(
-                 state = pagerState,
-                 userScrollEnabled = false,
-                 verticalAlignment = Alignment.Top,
-                 modifier = Modifier.height(240.dp)
-             ) { page ->
-                 val type = typesIndexed[page]
-                 val currentTracks = tracksIndexed[page]
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 index 5b8c07a..4bc735c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
