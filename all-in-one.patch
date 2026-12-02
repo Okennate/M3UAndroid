@@ -3284,7 +3284,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/sma
 +import androidx.compose.foundation.layout.windowInsetsPadding
  import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 @@ -320,5 +321,7 @@
-
+ 
      Box(
 -        modifier = modifier.fillMaxSize(),
 +        modifier = modifier
