@@ -2724,7 +2724,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,163 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -2771,19 +2771,20 @@ index 0000000..3367c89
 +                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/m3u")
 +                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
 +            }
-+            uri = context.contentResolver.insert(
++            val createdUri = context.contentResolver.insert(
 +                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
 +                values
 +            ) ?: return@synchronized false
++            uri = createdUri
 +
-+            val stream = context.contentResolver.openOutputStream(uri, "w")
++            val stream = context.contentResolver.openOutputStream(createdUri, "w")
 +            if (stream == null) {
-+                context.contentResolver.delete(uri, null, null)
++                context.contentResolver.delete(createdUri, null, null)
 +                return@synchronized false
 +            }
 +
 +            output = BufferedOutputStream(stream, 64 * 1024)
-+            recordingUri = uri
++            recordingUri = createdUri
 +            isRecording.value = true
 +            true
 +        } catch (_: Exception) {
