@@ -3326,18 +3326,48 @@ index 0000000..1111111
 +    android:layout_height="match_parent"
 +    app:surface_type="texture_view"
 +    app:use_controller="false" />
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+index 2dcee98..acee0db 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
+@@ -599,7 +599,10 @@ private fun AppContent(
+             if (showSearchBar || searchActive) {
+                 TopSearchBar(
+                     state = searchBarState,
+-                    colors = SearchBarDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Black),
++                    colors = SearchBarDefaults.colors(
++                        containerColor = androidx.compose.ui.graphics.Color.Black,
++                        dividerColor = androidx.compose.ui.graphics.Color.Transparent,
++                    ),
+                     inputField = inputField,
+                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+                 )
+@@ -607,7 +610,10 @@ private fun AppContent(
+             ExpandedFullScreenSearchBar(
+                 inputField = inputField,
+                 state = searchBarState,
+-                colors = SearchBarDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Black),
++                colors = SearchBarDefaults.colors(
++                        containerColor = androidx.compose.ui.graphics.Color.Black,
++                        dividerColor = androidx.compose.ui.graphics.Color.Transparent,
++                    ),
+             ) {
+                 BackHandler {
+                     coroutineScope.launch {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
-index b4abe1d..6e32d0e 100644
+index b4abe1d..5b6c358 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
-@@ -67,6 +67,7 @@ internal fun FormatsBottomSheet(
+@@ -67,7 +67,8 @@ internal fun FormatsBottomSheet(
              sheetState = state,
              onDismissRequest = onDismiss,
              scrimColor = Color.Transparent,
+-            modifier = modifier.offset(y = 10.dp),
 +            sheetMaxWidth = 360.dp,
-             modifier = modifier.offset(y = 10.dp),
++            modifier = modifier.offset(y = (-16).dp),
  //            windowInsets = WindowInsets(0)
          ) {
+             LaunchedEffect(Unit) {
 @@ -93,7 +94,7 @@ internal fun FormatsBottomSheet(
                  state = pagerState,
                  userScrollEnabled = false,
