@@ -2330,13 +2330,15 @@ index 64923da..8c4671c 100644
          ) ?: return
          mainCoroutineScope.launch {
              if (!providerSessionState.isCurrent(generation)) return@launch
-@@ -522,6 +580,10 @@ class PlayerManagerImpl @Inject constructor(
+@@ -522,6 +580,12 @@ class PlayerManagerImpl @Inject constructor(
      }
  
      private fun releasePlayer() {
 +        val startedAt = SystemClock.elapsedRealtime()
-+        // Closing the recording file can block on disk, so keep it off the main thread.
-+        ioCoroutineScope.launch { streamRecorder.stop() }
++        // Capture the session before dispatching. A delayed stop must never close
++        // a newer recording started after this player was released.
++        val recordingSessionId = streamRecorder.currentSessionId
++        ioCoroutineScope.launch { streamRecorder.stop(recordingSessionId) }
 +        flushPlayedReport()
          synchronized(playerLifecycleLock) {
              extractor = null
@@ -2722,7 +2724,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,162 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -2745,54 +2747,97 @@ index 0000000..3367c89
 +internal class StreamRecorder(private val context: Context) {
 +    private val lock = Any()
 +    private var output: OutputStream? = null
++    private var recordingUri: Uri? = null
++    private var sessionId = 0L
 +
 +    val isRecording = MutableStateFlow(false)
++    val currentSessionId: Long
++        get() = synchronized(lock) { sessionId }
 +
-+    fun start(): Boolean {
-+        stop()
-+        return try {
-+            // Android 10+ supports writing directly to the public Downloads folder
-+            // through MediaStore, without a storage permission or folder picker.
-+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-+                return false
-+            }
++    fun start(): Boolean = synchronized(lock) {
++        finishLocked(publish = true)
++        sessionId += 1L
++        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
++            return@synchronized false
++        }
 +
++        var uri: Uri? = null
++        try {
 +            val values = android.content.ContentValues().apply {
 +                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
 +                    "recording-${System.currentTimeMillis()}.ts")
 +                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp2t")
 +                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
 +                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/m3u")
++                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
 +            }
-+            val uri = context.contentResolver.insert(
++            uri = context.contentResolver.insert(
 +                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
 +                values
-+            ) ?: return false
++            ) ?: return@synchronized false
 +
 +            val stream = context.contentResolver.openOutputStream(uri, "w")
 +            if (stream == null) {
 +                context.contentResolver.delete(uri, null, null)
-+                return false
++                return@synchronized false
 +            }
 +
-+            synchronized(lock) {
-+                output = BufferedOutputStream(stream, 64 * 1024)
-+            }
++            output = BufferedOutputStream(stream, 64 * 1024)
++            recordingUri = uri
 +            isRecording.value = true
 +            true
-+        } catch (e: Exception) {
++        } catch (_: Exception) {
++            uri?.let { context.contentResolver.delete(it, null, null) }
++            output = null
++            recordingUri = null
++            isRecording.value = false
 +            false
 +        }
 +    }
 +
 +    fun stop() {
 +        synchronized(lock) {
-+            try {
-+                output?.flush()
-+                output?.close()
-+            } catch (_: IOException) {
++            finishLocked(publish = true)
++        }
++    }
++
++    fun stop(expectedSessionId: Long) {
++        synchronized(lock) {
++            if (sessionId == expectedSessionId) {
++                finishLocked(publish = true)
 +            }
-+            output = null
++        }
++    }
++
++    private fun finishLocked(publish: Boolean) {
++        val stream = output
++        val uri = recordingUri
++        output = null
++        recordingUri = null
++        var closedCleanly = true
++        try {
++            stream?.flush()
++            stream?.close()
++        } catch (_: IOException) {
++            closedCleanly = false
++        }
++
++        if (uri != null) {
++            try {
++                if (publish && closedCleanly) {
++                    val values = android.content.ContentValues().apply {
++                        put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
++                    }
++                    context.contentResolver.update(uri, values, null, null)
++                } else {
++                    context.contentResolver.delete(uri, null, null)
++                }
++            } catch (_: Exception) {
++                try {
++                    context.contentResolver.delete(uri, null, null)
++                } catch (_: Exception) {
++                }
++            }
 +        }
 +        isRecording.value = false
 +    }
@@ -2803,13 +2848,7 @@ index 0000000..3367c89
 +            try {
 +                stream.write(buffer, offset, length)
 +            } catch (_: IOException) {
-+                // Disk full or file gone: stop quietly instead of breaking playback.
-+                try {
-+                    stream.close()
-+                } catch (_: IOException) {
-+                }
-+                output = null
-+                isRecording.value = false
++                finishLocked(publish = false)
 +            }
 +        }
 +    }
