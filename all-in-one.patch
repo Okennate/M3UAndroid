@@ -1249,41 +1249,41 @@ index 20362fa..7e100d9 100644
      return remember(
          player,
 @@ -60,8 +63,31 @@ fun Player(
-             modifier = modifier,
-             factory = { context ->
--                PlayerView(context).apply {
--                    useController = false
--                    videoSurfaceView
--                }
-+                (android.view.LayoutInflater.from(context).inflate(
-+                    com.m3u.smartphone.R.layout.view_player_texture,
-+                    null,
-+                    false
-+                ) as PlayerView).apply {
-+                    useController = false
-+                    subtitleView?.apply {
-+                        // Follow the system caption settings (font, color, edge/outline, size),
-+                        // but never draw a background or window behind the text.
-+                        val systemStyle = context.getSystemService(CaptioningManager::class.java)
-+                            ?.let { CaptionStyleCompat.createFromCaptionStyle(it.userStyle) }
-+                            ?: CaptionStyleCompat.DEFAULT
-+                        setApplyEmbeddedStyles(false)
-+                        setApplyEmbeddedFontSizes(false)
-+                        setStyle(
-+                            CaptionStyleCompat(
-+                                systemStyle.foregroundColor,
-+                                Color.TRANSPARENT,
-+                                Color.TRANSPARENT,
-+                                systemStyle.edgeType,
-+                                systemStyle.edgeColor,
-+                                systemStyle.typeface
-+                            )
+         modifier = modifier,
+         factory = { context ->
+-            PlayerView(context).apply {
+-                useController = false
+-                videoSurfaceView
+-            }
++            (android.view.LayoutInflater.from(context).inflate(
++                com.m3u.smartphone.R.layout.view_player_texture,
++                null,
++                false
++            ) as PlayerView).apply {
++                useController = false
++                subtitleView?.apply {
++                    // Follow the system caption settings (font, color, edge/outline, size),
++                    // but never draw a background or window behind the text.
++                    val systemStyle = context.getSystemService(CaptioningManager::class.java)
++                        ?.let { CaptionStyleCompat.createFromCaptionStyle(it.userStyle) }
++                        ?: CaptionStyleCompat.DEFAULT
++                    setApplyEmbeddedStyles(false)
++                    setApplyEmbeddedFontSizes(false)
++                    setStyle(
++                        CaptionStyleCompat(
++                            systemStyle.foregroundColor,
++                            Color.TRANSPARENT,
++                            Color.TRANSPARENT,
++                            systemStyle.edgeType,
++                            systemStyle.edgeColor,
++                            systemStyle.typeface
 +                        )
-+                        setUserDefaultTextSize()
-+                    }
++                    )
++                    setUserDefaultTextSize()
 +                }
-             },
-         update = { view ->
++            }
+         },
+     update = { view ->
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 index d7e3b59..fa3a00c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
