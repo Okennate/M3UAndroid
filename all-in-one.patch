@@ -3326,3 +3326,44 @@ index 0000000..1111111
 +    android:layout_height="match_parent"
 +    app:surface_type="texture_view"
 +    app:use_controller="false" />
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
+index b4abe1d..6e32d0e 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
+@@ -67,6 +67,7 @@ internal fun FormatsBottomSheet(
+             sheetState = state,
+             onDismissRequest = onDismiss,
+             scrimColor = Color.Transparent,
++            sheetMaxWidth = 360.dp,
+             modifier = modifier.offset(y = 10.dp),
+ //            windowInsets = WindowInsets(0)
+         ) {
+@@ -93,7 +94,7 @@ internal fun FormatsBottomSheet(
+                 state = pagerState,
+                 userScrollEnabled = false,
+                 verticalAlignment = Alignment.Top,
+-                modifier = Modifier.height(240.dp)
++                modifier = Modifier.height(150.dp)
+             ) { page ->
+                 val type = typesIndexed[page]
+                 val currentTracks = tracksIndexed[page]
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
+index 1143f2c..074ff60 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
+@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.PushPin
+ import androidx.compose.material.icons.rounded.VisibilityOff
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+-import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.LocalContentColor
+@@ -242,7 +241,6 @@ internal fun PlaylistTabRow(
+                     content = categoriesContent
+                 )
+             }
+-            HorizontalDivider()
+         }
+         BackStackHandler(
+             enabled = focusCategory != null,
