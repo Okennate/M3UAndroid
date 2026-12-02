@@ -621,7 +621,6 @@ index 0660a17..006085d 100644
  import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-+import androidx.compose.foundation.layout.offset
 +import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.res.stringResource
  import androidx.compose.ui.text.font.FontWeight
@@ -632,15 +631,14 @@ index 0660a17..006085d 100644
              onDismissRequest = onDismiss,
 +            scrimColor = Color.Transparent,
 -            modifier = modifier,
-+            modifier = modifier.offset(y = 32.dp),
++            modifier = modifier,
  //            windowInsets = WindowInsets(0)
          ) {
 @@ -90,7 +92,7 @@ internal fun FormatsBottomSheet(
                  state = pagerState,
                  userScrollEnabled = false,
                  verticalAlignment = Alignment.Top,
--                modifier = Modifier.height(240.dp)
-+                modifier = Modifier.height(180.dp)
++                modifier = Modifier.height(240.dp)
              ) { page ->
                  val type = typesIndexed[page]
                  val currentTracks = tracksIndexed[page]
