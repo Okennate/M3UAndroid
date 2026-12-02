@@ -3276,7 +3276,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlis
 -        border = CardDefaults.outlinedCardBorder(zapping),
 -        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
 -        shape = AbsoluteSmoothCornerShape(spacing.medium, 65)
-+        border = if (plainList) null else CardDefaults.outlinedCardBorder(zapping),
++        border = if (plainList) androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent) else CardDefaults.outlinedCardBorder(zapping),
 +        colors = CardDefaults.cardColors(
 +            containerColor = if (plainList) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
 +        ),
