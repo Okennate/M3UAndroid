@@ -616,10 +616,11 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel
 index 0660a17..006085d 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
-@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
+@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
++import androidx.compose.foundation.layout.offset
 +import androidx.compose.ui.graphics.Color
  import androidx.compose.ui.res.stringResource
  import androidx.compose.ui.text.font.FontWeight
@@ -629,7 +630,8 @@ index 0660a17..006085d 100644
              sheetState = state,
              onDismissRequest = onDismiss,
 +            scrimColor = Color.Transparent,
-             modifier = modifier,
+-            modifier = modifier,
++            modifier = modifier.offset(y = 32.dp),
  //            windowInsets = WindowInsets(0)
          ) {
 @@ -90,7 +92,7 @@ internal fun FormatsBottomSheet(
@@ -1288,7 +1290,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
 index d7e3b59..fa3a00c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
-@@ -21,6 +21,8 @@ import kotlin.math.roundToInt
+@@ -21,6 +21,9 @@ import kotlin.math.roundToInt
 +import androidx.compose.ui.unit.Dp
 +import androidx.compose.ui.unit.dp
  fun PullPanelLayout(
@@ -1298,7 +1300,7 @@ index d7e3b59..fa3a00c 100644
      modifier: Modifier = Modifier,
      state: PullPanelLayoutState = rememberPullPanelLayoutState(),
      enabled: Boolean = true,
-@@ -28,7 +29,6 @@ fun PullPanelLayout(
+@@ -28,7 +29,7 @@ fun PullPanelLayout(
      aspectRatio: Float = PullPanelLayoutDefaults.getAspectRatio(useVertical),
 +    panelSpacing: Dp = 0.dp,
  ) {
@@ -1307,7 +1309,7 @@ index d7e3b59..fa3a00c 100644
      Layout(
          content = {
              Box { content() }
-@@ -58,8 +58,9 @@ fun PullPanelLayout(
+@@ -58,9 +58,9 @@ fun PullPanelLayout(
          val contentDistance = if (useVertical) maxHeight - maxWidth / aspectRatio
          else maxWidth - maxHeight * aspectRatio
          val panelGap = if (useVertical) (panelSpacing.roundToPx() * (1f - animatedFraction)).roundToInt() else 0
