@@ -635,7 +635,7 @@ index 0660a17..006085d 100644
 +            modifier = modifier.offset(y = 10.dp),
  //            windowInsets = WindowInsets(0)
          ) {
-@@ -90,7 +92,7 @@ internal fun FormatsBottomSheet(
+@@ -90,7 +93,7 @@ internal fun FormatsBottomSheet(
                  state = pagerState,
                  userScrollEnabled = false,
                  verticalAlignment = Alignment.Top,
