@@ -3238,13 +3238,13 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/sma
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
-@@ -45,6 +45,7 @@ internal fun ChannelGallery(
+@@ -45,3 +45,4 @@ internal fun ChannelGallery(
      modifier: Modifier = Modifier,
 -    contentPadding: PaddingValues = PaddingValues(0.dp)
 +    contentPadding: PaddingValues = PaddingValues(0.dp),
 +    plainList: Boolean = false,
  ) {
-@@ -124,6 +125,7 @@
+@@ -124,4 +125,5 @@
                          onClick = { onClick(channel) },
                          onLongClick = { onLongClick(channel) },
 +                        plainList = plainList,
@@ -3253,14 +3253,14 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlis
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
-@@ -89,7 +89,8 @@ internal fun ChannelItem(
+@@ -89,4 +89,5 @@ internal fun ChannelItem(
      programme: Programme?,
      modifier: Modifier = Modifier,
 -    isVodOrSeriesPlaylist: Boolean = true
 +    isVodOrSeriesPlaylist: Boolean = true,
 +    plainList: Boolean = false,
  ) {
-@@ -100,10 +101,10 @@
+@@ -100,6 +101,8 @@
 -    OutlinedCard(
 +    OutlinedCard(
          modifier = Modifier.semantics(mergeDescendants = true) { },
