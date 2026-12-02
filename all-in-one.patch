@@ -462,6 +462,7 @@ index 8af5bef..01989a3 100644
      PullPanelLayout(
          state = pullPanelLayoutState,
 +        animatedFraction = fraction,
+        panelSpacing = if (useVertical) 56.dp else 0.dp,
          enabled = isPanelEnabled,
          aspectRatio = aspectRatio,
          useVertical = useVertical,
@@ -1290,9 +1291,14 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/compone
 index d7e3b59..fa3a00c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
-@@ -21,6 +21,9 @@ import kotlin.math.roundToInt
+@@ -16,19 +16,22 @@
+ import androidx.compose.ui.platform.LocalWindowInfo
+ import com.m3u.core.foundation.ui.thenIf
+ import kotlin.math.roundToInt
 +import androidx.compose.ui.unit.Dp
 +import androidx.compose.ui.unit.dp
+ 
+ @Composable
  fun PullPanelLayout(
      panel: @Composable () -> Unit,
      content: @Composable () -> Unit,
@@ -1300,7 +1306,7 @@ index d7e3b59..fa3a00c 100644
      modifier: Modifier = Modifier,
      state: PullPanelLayoutState = rememberPullPanelLayoutState(),
      enabled: Boolean = true,
-@@ -28,7 +29,7 @@ fun PullPanelLayout(
+     useVertical: Boolean = PullPanelLayoutDefaults.UseVertical,
      aspectRatio: Float = PullPanelLayoutDefaults.getAspectRatio(useVertical),
 +    panelSpacing: Dp = 0.dp,
  ) {
@@ -1309,18 +1315,30 @@ index d7e3b59..fa3a00c 100644
      Layout(
          content = {
              Box { content() }
-@@ -58,9 +58,9 @@ fun PullPanelLayout(
+@@ -57,18 +60,19 @@
+         val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
          val contentDistance = if (useVertical) maxHeight - maxWidth / aspectRatio
          else maxWidth - maxHeight * aspectRatio
-         val panelGap = if (useVertical) (panelSpacing.roundToPx() * (1f - animatedFraction)).roundToInt() else 0
++        val panelGap = if (useVertical) (panelSpacing.roundToPx() * (1f - animatedFraction)).roundToInt() else 0
          val contentPlaceable = measurables[0].measure(
--            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * fraction).roundToInt())
--            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * fraction).roundToInt())
 +            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * animatedFraction).roundToInt() - panelGap)
 +            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * animatedFraction).roundToInt())
+-            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * fraction).roundToInt())
+-            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * fraction).roundToInt())
          )
          val panelPlaceable = measurables[1].measure(
-             if (useVertical) looseConstraints.copy(maxHeight = (maxHeight - contentPlaceable.height - panelGap).coerceAtLeast(0))
++            if (useVertical) looseConstraints.copy(maxHeight = (maxHeight - contentPlaceable.height - panelGap).coerceAtLeast(0))
+-            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - contentPlaceable.height)
+             else looseConstraints.copy(maxWidth = maxWidth - contentPlaceable.width)
+         )
+         layout(maxWidth, maxHeight) {
+             if (useVertical) {
+                 contentPlaceable.placeRelative(0, 0)
++                panelPlaceable.placeRelative(0, contentPlaceable.height + panelGap)
+-                panelPlaceable.placeRelative(0, contentPlaceable.height)
+             } else {
+                 contentPlaceable.placeRelative(0, 0)
+                 panelPlaceable.placeRelative(contentPlaceable.width, 0)
 diff --git a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt b/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
 index c411304..fbf942f 100644
 --- a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
