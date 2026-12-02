@@ -78,7 +78,7 @@ index 75c75dc..d56b530 100644
      val showBottomNavigation = shouldShowBottomNavigation(
          mode = navigationMode,
 -        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
-+        isTopLevelRoute = isTopLevelRoute,
++        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
          isSearchActive = searchActive,
          isImeVisible = imeVisible,
      )
@@ -145,6 +145,39 @@ index 75c75dc..d56b530 100644
 +        }
 +    }
  }
+@@ -10,4 +10,5 @@ import androidx.compose.animation.core.MutableTransitionState
+ import androidx.compose.animation.core.MutableTransitionState
+ import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.tween
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+@@ -440,10 +440,20 @@
+                 visibleState = bottomNavigationVisibility,
+-                enter = slideInVertically(initialOffsetY = { it / 3 }) +
+-                    fadeIn() +
+-                    scaleIn(initialScale = 0.94f),
+-                exit = slideOutVertically(targetOffsetY = { it / 3 }) +
+-                    fadeOut() +
+-                    scaleOut(targetScale = 0.94f),
++                enter = slideInVertically(
++                    animationSpec = tween(durationMillis = 320, delayMillis = 180),
++                    initialOffsetY = { it / 3 },
++                ) + fadeIn(animationSpec = tween(durationMillis = 220, delayMillis = 180)) +
++                    scaleIn(
++                        initialScale = 0.94f,
++                        animationSpec = tween(durationMillis = 320, delayMillis = 180),
++                    ),
++                exit = slideOutVertically(
++                    animationSpec = tween(durationMillis = 220),
++                    targetOffsetY = { it / 3 },
++                ) + fadeOut(animationSpec = tween(durationMillis = 180)) +
++                    scaleOut(
++                        targetScale = 0.94f,
++                        animationSpec = tween(durationMillis = 220),
++                    ),
+                 modifier = Modifier
+                     .align(Alignment.BottomCenter)
+                     .padding(
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
 index 0f4865b..e006bc4 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
