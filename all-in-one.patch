@@ -2330,15 +2330,13 @@ index 64923da..8c4671c 100644
          ) ?: return
          mainCoroutineScope.launch {
              if (!providerSessionState.isCurrent(generation)) return@launch
-@@ -522,6 +580,12 @@ class PlayerManagerImpl @Inject constructor(
+@@ -522,6 +580,10 @@ class PlayerManagerImpl @Inject constructor(
      }
  
      private fun releasePlayer() {
 +        val startedAt = SystemClock.elapsedRealtime()
-+        // Capture the session before dispatching. A delayed stop must never close
-+        // a newer recording started after this player was released.
-+        val recordingSessionId = streamRecorder.currentSessionId
-+        ioCoroutineScope.launch { streamRecorder.stop(recordingSessionId) }
++        // Closing the recording file can block on disk, so keep it off the main thread.
++        ioCoroutineScope.launch { streamRecorder.stop() }
 +        flushPlayedReport()
          synchronized(playerLifecycleLock) {
              extractor = null
@@ -2724,7 +2722,7 @@ new file mode 100644
 index 0000000..3367c89
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,125 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.Context
@@ -2739,7 +2737,6 @@ index 0000000..3367c89
 +import java.io.BufferedOutputStream
 +import java.io.IOException
 +import java.io.OutputStream
-+import java.util.LinkedHashSet
 +
 +/**
 + * Saves the raw bytes of the stream the player is already downloading.
@@ -2748,118 +2745,56 @@ index 0000000..3367c89
 +internal class StreamRecorder(private val context: Context) {
 +    private val lock = Any()
 +    private var output: OutputStream? = null
-+    private var recordingUri: Uri? = null
-+    private var sessionId = 0L
-+    // Keep a small per-recording history to ignore the same HLS byte range if
-+    // the player requests it again. This is deliberately bounded.
-+    private val recordedSegments = LinkedHashSet<String>()
 +
 +    val isRecording = MutableStateFlow(false)
-+    val currentSessionId: Long
-+        get() = synchronized(lock) { sessionId }
 +
-+    fun start(): Boolean = synchronized(lock) {
-+        finishLocked(publish = true)
-+        sessionId += 1L
-+        recordedSegments.clear()
-+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
-+            return@synchronized false
-+        }
++    fun start(): Boolean {
++        stop()
++        return try {
++            // Android 10+ supports writing directly to the public Downloads folder
++            // through MediaStore, without a storage permission or folder picker.
++            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
++                return false
++            }
 +
-+        var uri: Uri? = null
-+        try {
 +            val values = android.content.ContentValues().apply {
 +                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
 +                    "recording-${System.currentTimeMillis()}.ts")
 +                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp2t")
 +                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
 +                    "${android.os.Environment.DIRECTORY_DOWNLOADS}/m3u")
-+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
 +            }
-+            val createdUri = context.contentResolver.insert(
++            val uri = context.contentResolver.insert(
 +                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
 +                values
-+            ) ?: return@synchronized false
-+            uri = createdUri
++            ) ?: return false
 +
-+            val stream = context.contentResolver.openOutputStream(createdUri, "w")
++            val stream = context.contentResolver.openOutputStream(uri, "w")
 +            if (stream == null) {
-+                context.contentResolver.delete(createdUri, null, null)
-+                return@synchronized false
++                context.contentResolver.delete(uri, null, null)
++                return false
 +            }
 +
-+            output = BufferedOutputStream(stream, 64 * 1024)
-+            recordingUri = createdUri
++            synchronized(lock) {
++                output = BufferedOutputStream(stream, 64 * 1024)
++            }
 +            isRecording.value = true
 +            true
-+        } catch (_: Exception) {
-+            uri?.let { context.contentResolver.delete(it, null, null) }
-+            output = null
-+            recordingUri = null
-+            isRecording.value = false
++        } catch (e: Exception) {
 +            false
 +        }
 +    }
 +
 +    fun stop() {
 +        synchronized(lock) {
-+            finishLocked(publish = true)
-+        }
-+    }
-+
-+    fun stop(expectedSessionId: Long) {
-+        synchronized(lock) {
-+            if (sessionId == expectedSessionId) {
-+                finishLocked(publish = true)
-+            }
-+        }
-+    }
-+
-+    private fun finishLocked(publish: Boolean) {
-+        val stream = output
-+        val uri = recordingUri
-+        output = null
-+        recordingUri = null
-+        recordedSegments.clear()
-+        var closedCleanly = true
-+        try {
-+            stream?.flush()
-+            stream?.close()
-+        } catch (_: IOException) {
-+            closedCleanly = false
-+        }
-+
-+        if (uri != null) {
 +            try {
-+                if (publish && closedCleanly) {
-+                    val values = android.content.ContentValues().apply {
-+                        put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
-+                    }
-+                    context.contentResolver.update(uri, values, null, null)
-+                } else {
-+                    context.contentResolver.delete(uri, null, null)
-+                }
-+            } catch (_: Exception) {
-+                try {
-+                    context.contentResolver.delete(uri, null, null)
-+                } catch (_: Exception) {
-+                }
++                output?.flush()
++                output?.close()
++            } catch (_: IOException) {
 +            }
++            output = null
 +        }
 +        isRecording.value = false
-+    }
-+
-+    fun shouldRecordSegment(dataSpec: DataSpec): Boolean = synchronized(lock) {
-+        val key = "${dataSpec.uri}|${dataSpec.position}|${dataSpec.length}"
-+        if (!recordedSegments.add(key)) return@synchronized false
-+        if (recordedSegments.size > 256) {
-+            val oldest = recordedSegments.iterator()
-+            if (oldest.hasNext()) {
-+                oldest.next()
-+                oldest.remove()
-+            }
-+        }
-+        true
 +    }
 +
 +    fun write(buffer: ByteArray, offset: Int, length: Int) {
@@ -2868,24 +2803,23 @@ index 0000000..3367c89
 +            try {
 +                stream.write(buffer, offset, length)
 +            } catch (_: IOException) {
-+                finishLocked(publish = false)
++                // Disk full or file gone: stop quietly instead of breaking playback.
++                try {
++                    stream.close()
++                } catch (_: IOException) {
++                }
++                output = null
++                isRecording.value = false
 +            }
 +        }
 +    }
 +}
 +
-+private class RecordingDataSink(
-+    private val recorder: StreamRecorder,
-+    private val deduplicateSegments: Boolean = false,
-+) : DataSink {
-+    private var shouldWrite = true
-+
-+    override fun open(dataSpec: DataSpec) {
-+        shouldWrite = !deduplicateSegments || recorder.shouldRecordSegment(dataSpec)
-+    }
++private class RecordingDataSink(private val recorder: StreamRecorder) : DataSink {
++    override fun open(dataSpec: DataSpec) {}
 +
 +    override fun write(buffer: ByteArray, offset: Int, length: Int) {
-+        if (shouldWrite) recorder.write(buffer, offset, length)
++        recorder.write(buffer, offset, length)
 +    }
 +
 +    override fun close() {}
@@ -2908,7 +2842,7 @@ index 0000000..3367c89
 +    override fun createDataSource(dataType: Int): DataSource {
 +        val source = upstream.createDataSource()
 +        return if (dataType == C.DATA_TYPE_MEDIA) {
-+            TeeDataSource(source, RecordingDataSink(recorder, deduplicateSegments = true))
++            TeeDataSource(source, RecordingDataSink(recorder))
 +        } else {
 +            source
 +        }
