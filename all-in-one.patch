@@ -3225,10 +3225,10 @@ index 64923da1..3203ca16 100644
  }
 diff --git a/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
 new file mode 100644
-index 00000000..973ebb6b
+index 00000000..e3551bcf
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,255 @@
 +package com.m3u.data.service.internal
 +
 +import android.content.ContentValues
@@ -3249,6 +3249,7 @@ index 00000000..973ebb6b
 +import java.io.ByteArrayOutputStream
 +import java.io.IOException
 +import java.io.OutputStream
++import java.util.concurrent.atomic.AtomicReference
 +
 +private const val OUTPUT_BUFFER_BYTES = 64 * 1024
 +private const val TS_PACKET_BYTES = 188
@@ -3266,6 +3267,9 @@ index 00000000..973ebb6b
 +    private var output: OutputStream? = null
 +    private var outputUri: Uri? = null
 +    private var bytesWritten = 0L
++
++    // Sinks that are buffering a segment right now; guarded by [lock].
++    private val bufferingSinks = mutableSetOf<RecordingDataSink>()
 +
 +    val isRecording = MutableStateFlow(false)
 +
@@ -3310,6 +3314,10 @@ index 00000000..973ebb6b
 +
 +    fun stop() {
 +        val (finishedUri, written) = synchronized(lock) {
++            // Keep what a still-downloading segment has received so far. It ends up at the very
++            // end of the file, so a cut-off tail (trimmed to whole packets) cannot break playback.
++            bufferingSinks.toList().forEach { it.flushPartial() }
++            bufferingSinks.clear()
 +            val stream = output
 +            val result = outputUri to bytesWritten
 +            output = null
@@ -3328,6 +3336,14 @@ index 00000000..973ebb6b
 +        if (finishedUri != null && written == 0L) {
 +            runCatching { context.contentResolver.delete(finishedUri, null, null) }
 +        }
++    }
++
++    internal fun registerBuffering(sink: RecordingDataSink) {
++        synchronized(lock) { bufferingSinks += sink }
++    }
++
++    internal fun unregisterBuffering(sink: RecordingDataSink) {
++        synchronized(lock) { bufferingSinks -= sink }
 +    }
 +
 +    /** Appends bytes as they arrive (continuous, non-segmented streams). */
@@ -3377,18 +3393,25 @@ index 00000000..973ebb6b
 + *
 + * [segmentAtomic] = false: one continuous connection, bytes are written as they arrive.
 + */
-+private class RecordingDataSink(
++internal class RecordingDataSink(
 +    private val recorder: StreamRecorder,
 +    private val segmentAtomic: Boolean,
 +) : DataSink {
-+    private var segment: ByteArrayOutputStream? = null
++    // close() and flushPartial() may run on different threads; whoever takes the buffer first
++    // owns it, so a segment is never written twice.
++    private val segment = AtomicReference<ByteArrayOutputStream?>(null)
 +    private var expectedLength = C.LENGTH_UNSET.toLong()
 +    private var passThrough = !segmentAtomic
 +
 +    override fun open(dataSpec: DataSpec) {
 +        expectedLength = dataSpec.length
 +        passThrough = !segmentAtomic
-+        segment = if (segmentAtomic && recorder.isRecording.value) ByteArrayOutputStream() else null
++        if (segmentAtomic && recorder.isRecording.value) {
++            segment.set(ByteArrayOutputStream())
++            recorder.registerBuffering(this)
++        } else {
++            segment.set(null)
++        }
 +    }
 +
 +    override fun write(buffer: ByteArray, offset: Int, length: Int) {
@@ -3396,20 +3419,23 @@ index 00000000..973ebb6b
 +            recorder.write(buffer, offset, length)
 +            return
 +        }
-+        val buffered = segment ?: return
++        val buffered = segment.get() ?: return
 +        if (buffered.size() + length > MAX_BUFFERED_SEGMENT_BYTES) {
-+            recorder.commit(buffered)
-+            segment = null
-+            passThrough = true
-+            recorder.write(buffer, offset, length)
++            // Unusually large segment: write what we have and stream the rest directly.
++            if (segment.compareAndSet(buffered, null)) {
++                recorder.unregisterBuffering(this)
++                recorder.commit(buffered)
++                passThrough = true
++                recorder.write(buffer, offset, length)
++            }
 +            return
 +        }
 +        buffered.write(buffer, offset, length)
 +    }
 +
 +    override fun close() {
-+        val buffered = segment ?: return
-+        segment = null
++        recorder.unregisterBuffering(this)
++        val buffered = segment.getAndSet(null) ?: return
 +        val size = buffered.size()
 +        if (size == 0) return
 +        val complete = if (expectedLength != C.LENGTH_UNSET.toLong()) {
@@ -3424,6 +3450,14 @@ index 00000000..973ebb6b
 +            Timber.tag("StreamRecorder")
 +                .w("Dropped an incomplete segment ($size of $expectedLength bytes)")
 +        }
++    }
++
++    /** Called when recording stops: saves the whole packets received so far. */
++    fun flushPartial() {
++        val buffered = segment.getAndSet(null) ?: return
++        val bytes = buffered.toByteArray()
++        val usable = bytes.size - bytes.size % TS_PACKET_BYTES
++        if (usable > 0) recorder.write(bytes, 0, usable)
 +    }
 +}
 +
