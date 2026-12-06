@@ -560,7 +560,7 @@ index 8af5befb..a9ac845b 100644
  import kotlin.time.Duration.Companion.seconds
  
 +/** How long the player controls stay visible after a stream starts playing. */
-+private val STREAM_START_UI_HOLD = 10.seconds
++private val STREAM_START_UI_HOLD = 5.seconds
 +
  @Composable
  fun ChannelRoute(
