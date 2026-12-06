@@ -473,7 +473,7 @@ index d49035fb..a445ac4a 100644
                      if (playStateDisplayText.isNotEmpty()
                          || exceptionDisplayText.isNotEmpty()
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-index 8af5befb..6da93229 100644
+index 8af5befb..59eee3da 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 @@ -3,11 +3,11 @@ package com.m3u.smartphone.ui.business.channel
@@ -514,7 +514,20 @@ index 8af5befb..6da93229 100644
  import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
  import com.m3u.smartphone.ui.common.helper.LocalHelper
  import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
-@@ -97,6 +100,8 @@ fun ChannelRoute(
+@@ -76,8 +79,12 @@ import com.m3u.smartphone.ui.material.ktx.checkPermissionOrRationale
+ import kotlinx.coroutines.flow.drop
+ import kotlinx.coroutines.flow.launchIn
+ import kotlinx.coroutines.flow.onEach
++import kotlin.time.Duration.Companion.minutes
+ import kotlin.time.Duration.Companion.seconds
+ 
++/** How long the player controls stay visible after a stream starts playing. */
++private val STREAM_START_UI_HOLD = 2.minutes
++
+ @Composable
+ fun ChannelRoute(
+     modifier: Modifier = Modifier,
+@@ -97,6 +104,8 @@ fun ChannelRoute(
          rememberPermissionState(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
  
      val playerState: PlayerState by viewModel.playerState.collectAsStateWithLifecycle()
@@ -523,7 +536,7 @@ index 8af5befb..6da93229 100644
      val channel by viewModel.channel.collectAsStateWithLifecycle()
      val adjacentChannels by viewModel.adjacentChannels.collectAsStateWithLifecycle()
      val playlist by viewModel.playlist.collectAsStateWithLifecycle()
-@@ -106,6 +111,8 @@ fun ChannelRoute(
+@@ -106,6 +115,8 @@ fun ChannelRoute(
  
      val tracks by viewModel.tracks.collectAsStateWithLifecycle(emptyMap())
      val selectedFormats by viewModel.currentTracks.collectAsStateWithLifecycle(emptyMap())
@@ -532,7 +545,7 @@ index 8af5befb..6da93229 100644
  
      val volume by viewModel.volume.collectAsStateWithLifecycle()
      val isSeriesPlaylist by viewModel.isSeriesPlaylist.collectAsStateWithLifecycle(false)
-@@ -141,13 +148,7 @@ fun ChannelRoute(
+@@ -141,13 +152,7 @@ fun ChannelRoute(
      val pullPanelLayoutState = rememberPullPanelLayoutState()
  
      val isPanelExpanded = pullPanelLayoutState.isExpanded
@@ -547,7 +560,25 @@ index 8af5befb..6da93229 100644
  
      LifecycleResumeEffect(Unit) {
          with(helper) {
-@@ -269,12 +270,15 @@ fun ChannelRoute(
+@@ -220,13 +225,14 @@ fun ChannelRoute(
+         val interceptor: MaskInterceptor? = if (isPipMode) { _ -> false } else null
+         maskState.intercept(interceptor)
+     }
+-    // Keep controls locked visible until playback starts for the first time.
+-    // After that, preserve the normal hide/show behaviour.
++    // Keep controls visible until playback starts. Once the stream plays they stay for
++    // STREAM_START_UI_HOLD more before auto-hiding (instead of vanishing the moment it starts).
++    // Touch behaviour is unchanged: a tap still toggles them and a drag still hides them.
+     LaunchedEffect(playerState.isPlaying, isPipMode) {
+         if (playerState.isPlaying) {
+             hasPlaybackStarted.value = true
+             maskState.unlock(loadingMaskLock)
+-            maskState.sleep()
++            if (isPipMode) maskState.sleep() else maskState.wake(STREAM_START_UI_HOLD)
+         } else if (!hasPlaybackStarted.value) {
+             maskState.lock(loadingMaskLock)
+             if (!isPipMode) {
+@@ -269,12 +275,15 @@ fun ChannelRoute(
  
      PullPanelLayout(
          state = pullPanelLayoutState,
@@ -563,7 +594,7 @@ index 8af5befb..6da93229 100644
                  playlistTitle = playlist?.title.orEmpty(),
                  channelId = channel?.id ?: -1,
                  isPanelExpanded = isPanelExpanded,
-@@ -320,6 +324,23 @@ fun ChannelRoute(
+@@ -320,6 +329,23 @@ fun ChannelRoute(
                  channel = channel,
                  supportsDirectSharing = supportsDirectSharing,
                  hasTrack = tracks.isNotEmpty(),
@@ -587,7 +618,7 @@ index 8af5befb..6da93229 100644
                  isPanelExpanded = isPanelExpanded,
                  brightness = brightness,
                  onBrightness = { brightness = it },
-@@ -393,6 +414,11 @@ private fun ChannelPlayer(
+@@ -393,6 +419,11 @@ private fun ChannelPlayer(
      adjacentChannels: AdjacentChannels?,
      isSeriesPlaylist: Boolean,
      hasTrack: Boolean,
@@ -599,7 +630,7 @@ index 8af5befb..6da93229 100644
      isPanelExpanded: Boolean,
      brightness: Float,
      volume: Float,
-@@ -437,14 +463,21 @@ private fun ChannelPlayer(
+@@ -437,14 +468,21 @@ private fun ChannelPlayer(
          }
      }
      Box(modifier) {
@@ -623,7 +654,7 @@ index 8af5befb..6da93229 100644
                  .align { size: IntSize, space: IntSize, _ ->
                      onAlignment(size, space)
                  }
-@@ -496,6 +529,11 @@ private fun ChannelPlayer(
+@@ -496,6 +534,11 @@ private fun ChannelPlayer(
              supportsDirectSharing = supportsDirectSharing,
              useVertical = useVertical,
              hasTrack = hasTrack,
@@ -1533,6 +1564,82 @@ index d7e3b590..9f618d68 100644
              } else {
                  contentPlaceable.placeRelative(0, 0)
                  panelPlaceable.placeRelative(contentPlaceable.width, 0)
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
+index 5a89dae8..89e88215 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
+@@ -37,7 +37,7 @@ fun MaskState.toggle() {
+     if (!visible) wake() else sleep()
+ }
+ 
+-private class MaskStateCoroutineImpl(
++internal class MaskStateCoroutineImpl(
+     @IntRange(from = 1) private val minDuration: Long = MaskDefaults.MIN_DURATION_SECOND,
+     coroutineScope: CoroutineScope
+ ) : MaskState, CoroutineScope by coroutineScope {
+@@ -45,7 +45,8 @@ private class MaskStateCoroutineImpl(
+     private var lastTime: Long by mutableLongStateOf(0L)
+     private var explicitlySleeping by mutableStateOf(true)
+     private var keys by mutableStateOf<Set<Any>>(emptySet())
+-    override val locked: Boolean = keys.isNotEmpty()
++    // Must be a getter: a plain initializer would be evaluated once, while [keys] is still empty.
++    override val locked: Boolean get() = keys.isNotEmpty()
+ 
+     override val visible: Boolean by derivedStateOf {
+         val before = locked || (!explicitlySleeping && currentTime - lastTime <= minDuration)
+@@ -73,12 +74,10 @@ private class MaskStateCoroutineImpl(
+     override fun sleep() {
+         explicitlySleeping = true
+         lastTime = 0
+-        val iterator = unlockedJobs.iterator()
+-        while (iterator.hasNext()) {
+-            val entity = iterator.next()
+-            unlockImpl(entity.key)
+-            entity.value.cancel()
+-        }
++        // An explicit "hide" (tap, drag, opening a sheet...) always wins over locks.
++        unlockedJobs.values.forEach(Job::cancel)
++        unlockedJobs.clear()
++        keys = emptySet()
+     }
+ 
+     override fun lock(key: Any) {
+@@ -90,26 +89,23 @@ private class MaskStateCoroutineImpl(
+     private var unlockedJobs = mutableMapOf<Any, Job>()
+ 
+     override fun unlock(key: Any, delay: Duration) {
++        unlockedJobs.remove(key)?.cancel()
++        if (delay <= Duration.ZERO) {
++            // Release right away. Launching a job and storing it afterwards races with
++            // dispatchers that run the job eagerly (the lock would never be released).
++            unlockImpl(key)
++            return
++        }
+         unlockedJobs[key] = launch {
+             delay(delay)
+             ensureActive()
+-            if (key in unlockedJobs) {
+-                unlockImpl(key)
+-            }
++            unlockImpl(key)
+             unlockedJobs.remove(key)
+         }
+     }
+ 
+     override fun unlockAll(delay: Duration) {
+-        keys.map { key ->
+-            unlockedJobs[key] = launch {
+-                delay(delay)
+-                if (key in unlockedJobs) {
+-                    unlockImpl(key)
+-                }
+-                unlockedJobs.remove(key)
+-            }
+-        }
++        keys.toList().forEach { unlock(it, delay) }
+     }
+ 
+     private fun unlockImpl(key: Any) {
 diff --git a/app/smartphone/src/main/res/layout/view_player_texture.xml b/app/smartphone/src/main/res/layout/view_player_texture.xml
 new file mode 100644
 index 00000000..217bf899
@@ -1559,6 +1666,73 @@ index cf25770c..630547a6 100644
              android:targetPackage="com.m3u.smartphone" >
              <extra
                  android:name="shortcut:channel-recently"
+diff --git a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
+index 407419c1..c1df9ddc 100644
+--- a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
++++ b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
+@@ -1,7 +1,12 @@
+ package com.m3u.smartphone.ui.material.components.mask
+ 
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
+ import kotlin.test.Test
+ import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import kotlin.test.assertTrue
+ 
+ class MaskStateTest {
+     @Test
+@@ -36,4 +41,49 @@ class MaskStateTest {
+             ),
+         )
+     }
++
++    private fun withState(block: (MaskStateCoroutineImpl) -> Unit) {
++        val state = MaskStateCoroutineImpl(
++            coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
++        )
++        try {
++            block(state)
++        } finally {
++            state.dispose()
++        }
++    }
++
++    @Test
++    fun `lock keeps the mask visible even when it was never woken`() = withState { state ->
++        assertFalse(state.visible)
++        state.lock("loading")
++        assertTrue(state.locked)
++        assertTrue(state.visible)
++    }
++
++    @Test
++    fun `unlock releases the lock`() = withState { state ->
++        state.lock("loading")
++        state.unlock("loading")
++        assertFalse(state.locked)
++        assertFalse(state.visible)
++    }
++
++    @Test
++    fun `sleep hides the mask even while it is locked`() = withState { state ->
++        state.wake()
++        state.lock("loading")
++        state.sleep()
++        assertFalse(state.locked)
++        assertFalse(state.visible)
++    }
++
++    @Test
++    fun `mask stays locked until every key is released`() = withState { state ->
++        state.lock("a")
++        state.lock("b")
++        state.unlock("a")
++        assertTrue(state.locked)
++        assertTrue(state.visible)
++    }
+ }
 diff --git a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt b/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
 index c4113040..6864ceb4 100644
 --- a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
@@ -2522,7 +2696,7 @@ index b4a934c2..11583bda 100644
      val cwPosition: SharedFlow<Long>
      suspend fun onResetPlayback(channelUrl: String)
 diff --git a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
-index 64923da1..3203ca16 100644
+index 64923da1..9cc6ca4b 100644
 --- a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 +++ b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 @@ -4,6 +4,7 @@ import android.content.Context
@@ -3023,7 +3197,7 @@ index 64923da1..3203ca16 100644
          val upstream = OkHttpDataSource.Factory(client)
              .setUserAgent(userAgent)
          if (!providerPlayback) {
-@@ -780,6 +960,35 @@ class PlayerManagerImpl @Inject constructor(
+@@ -780,6 +960,45 @@ class PlayerManagerImpl @Inject constructor(
          }
      }
  
@@ -3033,6 +3207,16 @@ index 64923da1..3203ca16 100644
 +
 +    @Volatile
 +    private var failureReconnectUrl = ""
++
++    private fun isTransientNetworkError(errorCode: Int): Boolean = when (errorCode) {
++        PlaybackException.ERROR_CODE_TIMEOUT,
++        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
++        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
++        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
++        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> true
++
++        else -> false
++    }
 +
 +    private fun reconnectAfterFailure(generation: Long) {
 +        mainCoroutineScope.launch {
@@ -3059,7 +3243,7 @@ index 64923da1..3203ca16 100644
      private fun handlePlayerErrorChanged(
          generation: Long,
          exception: PlaybackException?,
-@@ -844,6 +1053,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -844,6 +1063,7 @@ class PlayerManagerImpl @Inject constructor(
                          generation = generation,
                          reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                      )
@@ -3067,15 +3251,19 @@ index 64923da1..3203ca16 100644
                  }
  
                  else -> {
-@@ -853,6 +1063,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -853,6 +1073,11 @@ class PlayerManagerImpl @Inject constructor(
                              generation = generation,
                              reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                          )
-+                        reconnectAfterFailure(generation)
++                        // Retrying cannot fix a decoder, DRM, cleartext or "file not found"
++                        // error; it would only keep the loading screen up for minutes.
++                        if (isTransientNetworkError(exception.errorCode)) {
++                            reconnectAfterFailure(generation)
++                        }
                      }
                      playbackException.value = exception
                  }
-@@ -875,6 +1086,7 @@ class PlayerManagerImpl @Inject constructor(
+@@ -875,6 +1100,7 @@ class PlayerManagerImpl @Inject constructor(
      ) {
          providerSessionState.runIfCurrent(generation) {
              this.isPlaying.value = isPlaying
@@ -3083,7 +3271,7 @@ index 64923da1..3203ca16 100644
          }
      }
  
-@@ -898,97 +1110,6 @@ class PlayerManagerImpl @Inject constructor(
+@@ -898,97 +1124,6 @@ class PlayerManagerImpl @Inject constructor(
          }
      }
  
@@ -3181,7 +3369,7 @@ index 64923da1..3203ca16 100644
      override val cwPosition = MutableSharedFlow<Long>(replay = 1)
  
      override suspend fun onResetPlayback(channelUrl: String) {
-@@ -1198,6 +1319,41 @@ class PlayerManagerImpl @Inject constructor(
+@@ -1198,6 +1333,41 @@ class PlayerManagerImpl @Inject constructor(
      }
  }
  
