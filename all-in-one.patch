@@ -1,3 +1,43 @@
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt b/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
+index 2921432e..3bf99c27 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
+@@ -2,6 +2,7 @@ package com.m3u.smartphone
+ 
+ import android.app.Application
+ import android.content.Context
++import androidx.core.content.pm.ShortcutManagerCompat
+ import androidx.hilt.work.HiltWorkerFactory
+ import androidx.work.Configuration
+ import androidx.work.WorkManager
+@@ -20,6 +21,7 @@ import org.acra.ktx.initAcra
+ import timber.log.Timber
+ import timber.log.Timber.DebugTree
+ import javax.inject.Inject
++import kotlin.concurrent.thread
+ 
+ @HiltAndroidApp
+ class M3UApplication : Application(), Configuration.Provider {
+@@ -45,6 +47,19 @@ class M3UApplication : Application(), Configuration.Provider {
+         )
+         ExtensionPluginBootstrapWorker.enqueue(workManager)
+         startupTasks.forEach { task -> task.enqueue(workManager) }
++        clearLeftoverDynamicShortcuts()
++    }
++
++    // Earlier versions added every channel shortcut to the long-press menu of the app icon as
++    // well, where it stayed forever. Pinned (home screen) shortcuts are not affected.
++    private fun clearLeftoverDynamicShortcuts() {
++        thread(name = "clear-dynamic-shortcuts") {
++            runCatching {
++                if (ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
++                    ShortcutManagerCompat.removeAllDynamicShortcuts(this)
++                }
++            }.onFailure { Timber.w(it, "Failed to clear dynamic shortcuts") }
++        }
+     }
+ 
+     override fun attachBaseContext(base: Context?) {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 index 75c75dc3..6b0731c6 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
@@ -473,7 +513,7 @@ index d49035fb..a445ac4a 100644
                      if (playStateDisplayText.isNotEmpty()
                          || exceptionDisplayText.isNotEmpty()
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-index 8af5befb..59eee3da 100644
+index 8af5befb..51360b55 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 @@ -3,11 +3,11 @@ package com.m3u.smartphone.ui.business.channel
@@ -514,20 +554,17 @@ index 8af5befb..59eee3da 100644
  import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
  import com.m3u.smartphone.ui.common.helper.LocalHelper
  import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
-@@ -76,8 +79,12 @@ import com.m3u.smartphone.ui.material.ktx.checkPermissionOrRationale
- import kotlinx.coroutines.flow.drop
- import kotlinx.coroutines.flow.launchIn
+@@ -78,6 +81,9 @@ import kotlinx.coroutines.flow.launchIn
  import kotlinx.coroutines.flow.onEach
-+import kotlin.time.Duration.Companion.minutes
  import kotlin.time.Duration.Companion.seconds
  
 +/** How long the player controls stay visible after a stream starts playing. */
-+private val STREAM_START_UI_HOLD = 2.minutes
++private val STREAM_START_UI_HOLD = 20.seconds
 +
  @Composable
  fun ChannelRoute(
      modifier: Modifier = Modifier,
-@@ -97,6 +104,8 @@ fun ChannelRoute(
+@@ -97,6 +103,8 @@ fun ChannelRoute(
          rememberPermissionState(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
  
      val playerState: PlayerState by viewModel.playerState.collectAsStateWithLifecycle()
@@ -536,7 +573,7 @@ index 8af5befb..59eee3da 100644
      val channel by viewModel.channel.collectAsStateWithLifecycle()
      val adjacentChannels by viewModel.adjacentChannels.collectAsStateWithLifecycle()
      val playlist by viewModel.playlist.collectAsStateWithLifecycle()
-@@ -106,6 +115,8 @@ fun ChannelRoute(
+@@ -106,6 +114,8 @@ fun ChannelRoute(
  
      val tracks by viewModel.tracks.collectAsStateWithLifecycle(emptyMap())
      val selectedFormats by viewModel.currentTracks.collectAsStateWithLifecycle(emptyMap())
@@ -545,7 +582,7 @@ index 8af5befb..59eee3da 100644
  
      val volume by viewModel.volume.collectAsStateWithLifecycle()
      val isSeriesPlaylist by viewModel.isSeriesPlaylist.collectAsStateWithLifecycle(false)
-@@ -141,13 +152,7 @@ fun ChannelRoute(
+@@ -141,13 +151,7 @@ fun ChannelRoute(
      val pullPanelLayoutState = rememberPullPanelLayoutState()
  
      val isPanelExpanded = pullPanelLayoutState.isExpanded
@@ -560,7 +597,7 @@ index 8af5befb..59eee3da 100644
  
      LifecycleResumeEffect(Unit) {
          with(helper) {
-@@ -220,13 +225,14 @@ fun ChannelRoute(
+@@ -220,13 +224,14 @@ fun ChannelRoute(
          val interceptor: MaskInterceptor? = if (isPipMode) { _ -> false } else null
          maskState.intercept(interceptor)
      }
@@ -578,7 +615,7 @@ index 8af5befb..59eee3da 100644
          } else if (!hasPlaybackStarted.value) {
              maskState.lock(loadingMaskLock)
              if (!isPipMode) {
-@@ -269,12 +275,15 @@ fun ChannelRoute(
+@@ -269,12 +274,15 @@ fun ChannelRoute(
  
      PullPanelLayout(
          state = pullPanelLayoutState,
@@ -594,7 +631,7 @@ index 8af5befb..59eee3da 100644
                  playlistTitle = playlist?.title.orEmpty(),
                  channelId = channel?.id ?: -1,
                  isPanelExpanded = isPanelExpanded,
-@@ -320,6 +329,23 @@ fun ChannelRoute(
+@@ -320,6 +328,23 @@ fun ChannelRoute(
                  channel = channel,
                  supportsDirectSharing = supportsDirectSharing,
                  hasTrack = tracks.isNotEmpty(),
@@ -618,7 +655,7 @@ index 8af5befb..59eee3da 100644
                  isPanelExpanded = isPanelExpanded,
                  brightness = brightness,
                  onBrightness = { brightness = it },
-@@ -393,6 +419,11 @@ private fun ChannelPlayer(
+@@ -393,6 +418,11 @@ private fun ChannelPlayer(
      adjacentChannels: AdjacentChannels?,
      isSeriesPlaylist: Boolean,
      hasTrack: Boolean,
@@ -630,7 +667,7 @@ index 8af5befb..59eee3da 100644
      isPanelExpanded: Boolean,
      brightness: Float,
      volume: Float,
-@@ -437,14 +468,21 @@ private fun ChannelPlayer(
+@@ -437,14 +467,21 @@ private fun ChannelPlayer(
          }
      }
      Box(modifier) {
@@ -654,7 +691,7 @@ index 8af5befb..59eee3da 100644
                  .align { size: IntSize, space: IntSize, _ ->
                      onAlignment(size, space)
                  }
-@@ -496,6 +534,11 @@ private fun ChannelPlayer(
+@@ -496,6 +533,11 @@ private fun ChannelPlayer(
              supportsDirectSharing = supportsDirectSharing,
              useVertical = useVertical,
              hasTrack = hasTrack,
@@ -1807,7 +1844,7 @@ index 336a4852..15529180 100644
      implementation(libs.androidx.core.ktx)
  
 diff --git a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
-index fa5543ab..5434df67 100644
+index fa5543ab..2bee0cf8 100644
 --- a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 +++ b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 @@ -1,8 +1,6 @@
@@ -1871,7 +1908,7 @@ index fa5543ab..5434df67 100644
      val zapping: StateFlow<Channel?> = combine(
          settings.flowOf(PreferencesKeys.ZAPPING_MODE),
          playerManager.channel
-@@ -103,26 +116,29 @@ class FavoriteViewModel @Inject constructor(
+@@ -103,26 +116,32 @@ class FavoriteViewModel @Inject constructor(
          val shortcutId = "channel_$id"
          viewModelScope.launch {
              val channel = channelRepository.get(id) ?: return@launch
@@ -1907,11 +1944,14 @@ index fa5543ab..5434df67 100644
 +                    )
 +                    .setIntent(channelShortcutIntent(context, channel.id))
 +                    .build()
-+                ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
-+                // Also offer to pin it on the home screen (launcher shows a confirmation dialog).
-+                // Launchers without pin support still get the dynamic shortcut above.
 +                if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
++                    // Home screen only (the launcher shows a confirmation dialog). Not added as a
++                    // dynamic shortcut, otherwise every channel would stay in the long-press
++                    // menu of the app icon forever.
 +                    ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
++                } else {
++                    // The launcher cannot pin: the long-press menu is the only place left.
++                    ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
 +                }
 +            } catch (e: CancellationException) {
 +                throw e
@@ -1948,7 +1988,7 @@ index 1d5aeeae..efff5009 100644
          .stateIn(
              scope = viewModelScope,
 diff --git a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
-index 381dc7a9..a6bcb4e4 100644
+index 381dc7a9..fa9794f8 100644
 --- a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 +++ b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 @@ -1,8 +1,6 @@
@@ -1981,7 +2021,7 @@ index 381dc7a9..a6bcb4e4 100644
  import kotlinx.coroutines.Dispatchers
  import kotlinx.coroutines.FlowPreview
  import kotlinx.coroutines.delay
-@@ -210,26 +210,29 @@ class PlaylistViewModel @Inject constructor(
+@@ -210,26 +210,32 @@ class PlaylistViewModel @Inject constructor(
          val shortcutId = "channel_$id"
          viewModelScope.launch {
              val channel = channelRepository.get(id) ?: return@launch
@@ -2017,11 +2057,14 @@ index 381dc7a9..a6bcb4e4 100644
 +                    )
 +                    .setIntent(channelShortcutIntent(context, channel.id))
 +                    .build()
-+                ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
-+                // Also offer to pin it on the home screen (launcher shows a confirmation dialog).
-+                // Launchers without pin support still get the dynamic shortcut above.
 +                if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
++                    // Home screen only (the launcher shows a confirmation dialog). Not added as a
++                    // dynamic shortcut, otherwise every channel would stay in the long-press
++                    // menu of the app icon forever.
 +                    ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
++                } else {
++                    // The launcher cannot pin: the long-press menu is the only place left.
++                    ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
 +                }
 +            } catch (e: CancellationException) {
 +                throw e
