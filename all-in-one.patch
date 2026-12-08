@@ -2557,10 +2557,20 @@ index 3abf401..4d26ee7 100644
      autoMigrations = [
          AutoMigration(
 diff --git a/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt b/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
-index 1525e4e..bf2822e 100644
+index 1525e4e..ca2fb69 100644
 --- a/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
 +++ b/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
-@@ -401,6 +401,9 @@ interface ChannelDao {
+@@ -276,7 +276,8 @@ interface ChannelDao {
+             stream.favourite AS favourite,
+             stream.hidden AS hidden,
+             stream.seen AS seen,
+-            stream.relation_id AS relation_id
++            stream.relation_id AS relation_id,
++            stream.play_count AS play_count
+         FROM streams AS stream
+         LEFT JOIN channel_metadata_bases AS base
+             ON base.playlist_url = stream.playlist_url
+@@ -401,6 +402,9 @@ interface ChannelDao {
      @Query("UPDATE streams SET seen = :target WHERE id = :id")
      suspend fun updateSeen(id: Int, target: Long)
  
@@ -2570,7 +2580,7 @@ index 1525e4e..bf2822e 100644
      @Query(
          """
              WITH TargetChannel AS (
-@@ -472,6 +475,16 @@ interface ChannelDao {
+@@ -472,6 +476,16 @@ interface ChannelDao {
          """
      )
      fun pagingAllFavoriteRecently(): PagingSource<Int, Channel>
