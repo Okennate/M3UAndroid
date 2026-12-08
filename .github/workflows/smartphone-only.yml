@@ -43,8 +43,6 @@ jobs:
           else
             echo "::warning::DEBUG_KEYSTORE_BASE64 secret not set - APK will get a new signature every build"
           fi
-      - name: Apply all patches
-        run: git apply --verbose all-in-one.patch
 
       - name: Build smartphone release APK
         run: ./gradlew :app:smartphone:assembleRelease
