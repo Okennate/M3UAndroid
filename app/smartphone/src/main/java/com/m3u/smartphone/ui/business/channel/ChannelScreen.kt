@@ -82,7 +82,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlin.time.Duration.Companion.seconds
 
 /** How long the player controls stay visible after a stream starts playing. */
-private val STREAM_START_UI_HOLD = 3.seconds
+private val STREAM_START_UI_HOLD = 2.seconds
 
 @Composable
 fun ChannelRoute(
@@ -145,7 +145,7 @@ fun ChannelRoute(
 
     val useVertical = PullPanelLayoutDefaults.UseVertical
 
-    val maskState = rememberMaskState(minDuration = 3)
+    val maskState = rememberMaskState(minDuration = 2)
     val hasPlaybackStarted = remember { mutableStateOf(false) }
     val loadingMaskLock = remember { Any() }
     val pullPanelLayoutState = rememberPullPanelLayoutState()
