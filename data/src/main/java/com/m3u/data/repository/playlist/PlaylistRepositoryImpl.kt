@@ -1229,7 +1229,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
             is PlaylistRepository.EpgPlaylistUseCase.Check -> useCase.epgUrl
             is PlaylistRepository.EpgPlaylistUseCase.Upgrade -> useCase.epgUrl
         }
-        var shouldRefreshNewEpgSource = false
+        var ownerToRefreshAfterAttach: String? = null
         PlaylistDataMaintenanceCoordinator.withExclusive {
             EpgDataMaintenanceCoordinator.withExclusive(lockedEpgUrl) epgLock@ {
                 when (useCase) {
@@ -1251,7 +1251,9 @@ internal class PlaylistRepositoryImpl @Inject constructor(
                                 else -> epgUrls - useCase.epgUrl
                             }
                         }
-                        shouldRefreshNewEpgSource = useCase.action && !wasAlreadyAttached
+                        if (useCase.action && !wasAlreadyAttached) {
+                            ownerToRefreshAfterAttach = useCase.playlistUrl
+                        }
                     }
 
                     is PlaylistRepository.EpgPlaylistUseCase.Upgrade -> {
@@ -1269,9 +1271,15 @@ internal class PlaylistRepositoryImpl @Inject constructor(
         }
 
         // A newly attached source has no reason to wait for the background refresh cycle.
-        // USER refresh bypasses the EPG cache so the guide is populated immediately.
-        if (shouldRefreshNewEpgSource) {
-            refresh(lockedEpgUrl, PlaylistRefreshReason.USER)
+        // The EPG worker is keyed by the OWNER playlist (it resolves that playlist's epgUrls);
+        // an EPG source row is not "refreshable", so refresh(epgUrl) would be skipped.
+        // Bypass the cache so the guide is populated immediately.
+        ownerToRefreshAfterAttach?.let { ownerPlaylistUrl ->
+            SubscriptionWorker.epg(
+                workManager = workManager,
+                playlistUrl = ownerPlaylistUrl,
+                ignoreCache = true,
+            )
         }
     }
 

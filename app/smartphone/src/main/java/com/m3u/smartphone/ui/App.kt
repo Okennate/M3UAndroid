@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -31,11 +32,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -125,6 +127,9 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
+private val SEARCH_BAR_HIDE_DISTANCE = 24.dp
+private val SEARCH_BAR_SHOW_DISTANCE = 96.dp
+
 @Composable
 fun App(
     modifier: Modifier = Modifier,
@@ -177,7 +182,7 @@ private fun AppImpl(
     val textFieldState = rememberTextFieldState()
     val navigationBackdrop = rememberLayerBackdrop()
     var nestedDetailVisible by remember { mutableStateOf(false) }
-    var searchBarVisible by remember { mutableStateOf(true) }
+    var searchBarVisible by remember { mutableStateOf(false) }
     val onNestedDetailVisibilityChanged = remember {
         { visible: Boolean -> nestedDetailVisible = visible }
     }
@@ -185,9 +190,6 @@ private fun AppImpl(
     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
     val entry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(entry?.destination?.route) {
-        searchBarVisible = true
-    }
     val currentDestination by remember(entry) {
         derivedStateOf {
             Destination.of(entry?.destination?.route)
@@ -204,21 +206,19 @@ private fun AppImpl(
     val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
         searchBarState.targetValue != SearchBarValue.Collapsed
     val imeVisible = WindowInsets.isImeVisible
-    val searchBarScrollConnection = remember(searchActive, imeVisible) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(
-                available: Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource,
-            ): Offset {
-                if (!searchActive && !imeVisible) {
-                    when {
-                        available.y < -1f -> searchBarVisible = false
-                        available.y > 1f -> searchBarVisible = true
-                    }
-                }
-                return Offset.Zero
-            }
-        }
+    // Hide after a short downward scroll, reveal only after a deliberate upward scroll
+    // (or when the list is back at the top). Toggling is costly: it re-measures the content
+    // area and starts/stops the glass backdrop capture, so it must not flicker on tiny movements.
+    val searchBarScrollConnection = remember(searchActive, imeVisible, density) {
+        HideOnScrollConnection(
+            tracker = HideOnScrollTracker(
+                hideDistance = with(density) { SEARCH_BAR_HIDE_DISTANCE.toPx() },
+                showDistance = with(density) { SEARCH_BAR_SHOW_DISTANCE.toPx() },
+            ),
+            isEnabled = { !searchActive && !imeVisible },
+            isVisible = { searchBarVisible },
+            setVisible = { searchBarVisible = it },
+        )
     }
     val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
     val showBottomNavigation = shouldShowBottomNavigation(
@@ -335,7 +335,7 @@ private fun AppImpl(
         navigateToChannel = navigateToChannel,
         contentPadding = contentInsets.contentPadding,
         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
-        showSearchBar = searchBarVisible,
+        showSearchBar = searchActive,
         searchActive = searchActive,
         searchBarScrollConnection = searchBarScrollConnection,
         showContextualTopBar = shouldShowContextualTopBar(
@@ -346,7 +346,9 @@ private fun AppImpl(
     )
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars),
     ) {
         when (navigationMode) {
             AppNavigationMode.BottomOverlay -> {
@@ -443,12 +445,22 @@ private fun AppImpl(
         if (navigationMode == AppNavigationMode.BottomOverlay) {
             AnimatedVisibility(
                 visibleState = bottomNavigationVisibility,
-                enter = slideInVertically(initialOffsetY = { it / 3 }) +
-                    fadeIn() +
-                    scaleIn(initialScale = 0.94f),
-                exit = slideOutVertically(targetOffsetY = { it / 3 }) +
-                    fadeOut() +
-                    scaleOut(targetScale = 0.94f),
+                enter = slideInVertically(
+                    animationSpec = tween(durationMillis = 320, delayMillis = 180),
+                    initialOffsetY = { it / 3 },
+                ) + fadeIn(animationSpec = tween(durationMillis = 220, delayMillis = 180)) +
+                    scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = tween(durationMillis = 320, delayMillis = 180),
+                    ),
+                exit = slideOutVertically(
+                    animationSpec = tween(durationMillis = 220),
+                    targetOffsetY = { it / 3 },
+                ) + fadeOut(animationSpec = tween(durationMillis = 180)) +
+                    scaleOut(
+                        targetScale = 0.94f,
+                        animationSpec = tween(durationMillis = 220),
+                    ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
@@ -555,7 +567,8 @@ private fun AppContent(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         if (showContextualTopBar) {
             TopAppBar(
                 title = {
@@ -594,15 +607,13 @@ private fun AppContent(
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
             )
         } else {
-            AnimatedVisibility(
-                visible = showSearchBar || searchActive,
-                enter = slideInVertically(initialOffsetY = { -it / 2 }) +
-                    fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                exit = slideOutVertically(targetOffsetY = { -it / 2 }) +
-                    fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-            ) {
+            if (showSearchBar || searchActive) {
                 TopSearchBar(
                     state = searchBarState,
+                    colors = SearchBarDefaults.colors(
+                        containerColor = androidx.compose.ui.graphics.Color.Black,
+                        dividerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
                     inputField = inputField,
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
                 )
@@ -610,6 +621,10 @@ private fun AppContent(
             ExpandedFullScreenSearchBar(
                 inputField = inputField,
                 state = searchBarState,
+                colors = SearchBarDefaults.colors(
+                        containerColor = androidx.compose.ui.graphics.Color.Black,
+                        dividerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    ),
             ) {
                 BackHandler {
                     coroutineScope.launch {
@@ -620,6 +635,7 @@ private fun AppContent(
                 ChannelGallery(
                     state = state,
                     rowCount = 1,
+                    plainList = true,
                     channels = channels,
                     zapping = null,
                     recently = false,
@@ -649,6 +665,27 @@ private fun AppContent(
                 .weight(1f)
                 .nestedScroll(searchBarScrollConnection),
         )
+    }
+        if (!showContextualTopBar && !showSearchBar && !searchActive) {
+            IconButton(
+                onClick = {
+                    coroutineScope.launch {
+                        searchBarState.animateToExpanded()
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(),
+                        end = 8.dp,
+                    ),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = stringResource(string.ui_search_placeholder),
+                )
+            }
+        }
     }
 }
 

@@ -78,8 +78,6 @@
     <string name="feat_setting_clip_mode_stretched">melar</string>
     <string name="feat_setting_auto_refresh_channels">perbarui saluran otomatis</string>
     <string name="feat_setting_auto_refresh_channels_description">diperbarui secara otomatis saat masuk ke saluran</string>
-    <string name="feat_setting_full_info_player">informasi pemutar lengkapr</string>
-    <string name="feat_setting_full_info_player_description">dtampilkan lebih banyak informasi di pemutar</string>
     <string name="feat_setting_slider">bilah geser</string>
     <string name="feat_setting_no_picture_mode">mode tanpa gambar</string>
     <string name="feat_setting_no_picture_mode_description">menonaktifkan semua gambar dan logo untuk meningkatkan performa</string>

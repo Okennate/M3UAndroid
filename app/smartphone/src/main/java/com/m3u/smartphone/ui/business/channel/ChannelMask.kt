@@ -1,6 +1,7 @@
 package com.m3u.smartphone.ui.business.channel
 
 import android.content.pm.ActivityInfo
+import android.os.Build
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -36,6 +37,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.ClosedCaption
+import androidx.compose.material.icons.rounded.ClosedCaptionOff
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPicture
@@ -45,6 +49,7 @@ import androidx.compose.material.icons.rounded.ScreenRotationAlt
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +100,7 @@ import com.m3u.i18n.R.string
 import com.m3u.smartphone.ui.business.channel.components.Paddings
 import com.m3u.smartphone.ui.business.channel.components.MaskTextButton
 import com.m3u.smartphone.ui.business.channel.components.PlayerMask
+import com.m3u.smartphone.ui.business.channel.components.rememberVideoQualityLabel
 import com.m3u.smartphone.ui.common.helper.LocalHelper
 import com.m3u.smartphone.ui.material.components.FontFamilies
 import com.m3u.smartphone.ui.material.components.mask.MaskButton
@@ -128,6 +134,11 @@ fun ChannelMask(
     isPanelExpanded: Boolean,
     useVertical: Boolean,
     hasTrack: Boolean,
+    hasSubtitles: Boolean,
+    subtitlesOn: Boolean,
+    onToggleSubtitles: () -> Unit,
+    isRecording: Boolean,
+    onRecord: () -> Unit,
     cwPosition: Long,
     onResetPlayback: () -> Unit,
     onSpeedUpdated: (Float) -> Unit,
@@ -196,15 +207,6 @@ fun ChannelMask(
             }
         }
     }
-    val isSpeedable by remember(
-        playerState.player,
-        playerState.playState
-    ) {
-        derivedStateOf {
-            playerState.player
-                ?.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH) == true
-        }
-    }
 
     val contentPosition by produceState(
         initialValue = -1L,
@@ -249,14 +251,15 @@ fun ChannelMask(
     ) {
         MaskPanel(
             state = maskState,
-            isSpeedGestureEnabled = isSpeedable,
+            // The long-press speed gesture is disabled.
+            isSpeedGestureEnabled = false,
             onSpeedUpdated = onSpeedUpdated,
             onSpeedStart = onSpeedStart,
             onSpeedEnd = onSpeedEnd,
             modifier = Modifier.align(Alignment.Center)
         )
         val color by animateColorAsState(
-            Color.Black.copy(alpha = if (currentIsPanelExpanded) 0f else 0.54f)
+            Color.Transparent
         )
         val playStateDisplayText = ChannelMaskUtils.playStateDisplayText(playerState.playState)
         val exceptionDisplayText =
@@ -311,6 +314,21 @@ fun ChannelMask(
                     )
                 }
 
+                if (hasSubtitles) {
+                    MaskButton(
+                        state = maskState,
+                        icon = if (subtitlesOn) Icons.Rounded.ClosedCaption
+                        else Icons.Rounded.ClosedCaptionOff,
+                        tint = if (subtitlesOn) MaterialTheme.colorScheme.primary
+                        else Color.Unspecified,
+                        onClick = onToggleSubtitles,
+                        contentDescription = stringResource(
+                            if (subtitlesOn) string.feat_channel_tooltip_subtitles_off
+                            else string.feat_channel_tooltip_subtitles_on
+                        )
+                    )
+                }
+
                 if (hasTrack) {
                     MaskButton(
                         state = maskState,
@@ -320,6 +338,38 @@ fun ChannelMask(
                     )
                 }
 
+                // Recording writes to the public Downloads folder through MediaStore (Android 10+).
+                val canRecord = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                if ((canRecord && playerState.isPlaying) || isRecording) {
+                    MaskButton(
+                        state = maskState,
+                        icon = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.FiberManualRecord,
+                        tint = if (isRecording) Color.Red else Color.Unspecified,
+                        onClick = onRecord,
+                        contentDescription = stringResource(
+                            if (isRecording) string.feat_channel_tooltip_stop_record
+                            else string.feat_channel_tooltip_record
+                        )
+                    )
+                }
+
+                if (playerState.videoSize.isNotEmpty) {
+                    MaskButton(
+                        state = maskState,
+                        icon = Icons.Rounded.PictureInPicture,
+                        onClick = onEnterPipMode,
+                        contentDescription = stringResource(string.feat_channel_tooltip_enter_pip_mode),
+                        wakeWhenClicked = false
+                    )
+                }
+                if (screencast && supportsDirectSharing) {
+                    MaskButton(
+                        state = maskState,
+                        icon = Icons.Rounded.Cast,
+                        onClick = openDlnaDevices,
+                        contentDescription = stringResource(string.feat_channel_tooltip_cast)
+                    )
+                }
                 MaskButton(
                     state = maskState,
                     icon = if (currentIsPanelExpanded) Icons.Rounded.Archive
@@ -334,23 +384,6 @@ fun ChannelMask(
                     )
                 )
 
-                if (screencast && supportsDirectSharing) {
-                    MaskButton(
-                        state = maskState,
-                        icon = Icons.Rounded.Cast,
-                        onClick = openDlnaDevices,
-                        contentDescription = stringResource(string.feat_channel_tooltip_cast)
-                    )
-                }
-                if (playerState.videoSize.isNotEmpty) {
-                    MaskButton(
-                        state = maskState,
-                        icon = Icons.Rounded.PictureInPicture,
-                        onClick = onEnterPipMode,
-                        contentDescription = stringResource(string.feat_channel_tooltip_enter_pip_mode),
-                        wakeWhenClicked = false
-                    )
-                }
             },
             body = {
                 val centerRole = MaskCenterRole.of(
@@ -456,14 +489,30 @@ fun ChannelMask(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.basicMarquee()
                         )
-                        Text(
-                            text = title.trim(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.basicMarquee()
-                        )
+                        val qualityLabel = rememberVideoQualityLabel(playerState.player)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = title.trim(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .basicMarquee()
+                            )
+                            if (qualityLabel != null) {
+                                Text(
+                                    text = qualityLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = LocalContentColor.current.copy(0.54f),
+                                    fontFamily = FontFamilies.LexendExa,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(start = spacing.small)
+                                )
+                            }
+                        }
                     }
                     if (playStateDisplayText.isNotEmpty()
                         || exceptionDisplayText.isNotEmpty()

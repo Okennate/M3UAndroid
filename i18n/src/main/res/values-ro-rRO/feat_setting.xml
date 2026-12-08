@@ -83,8 +83,6 @@
     <string name="feat_setting_clip_mode_stretched">tot ecranul</string>
     <string name="feat_setting_auto_refresh_channels">actualizare automata</string>
     <string name="feat_setting_auto_refresh_channels_description">actualizare automata la deschidere lista</string>
-    <string name="feat_setting_full_info_player">informatii complete</string>
-    <string name="feat_setting_full_info_player_description">arata mai multe informatii in player</string>
     <string name="feat_setting_slider">bara de cautare</string>
     <string name="feat_setting_no_picture_mode">fara logo canale</string>
     <string name="feat_setting_no_picture_mode_description">poate imbunatati performanta</string>

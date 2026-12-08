@@ -3,6 +3,7 @@ package com.m3u.smartphone.ui.business.channel
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.m3u.business.channel.ChannelViewModel
 import com.m3u.core.foundation.Contracts
 import com.m3u.data.database.model.isSeries
@@ -24,6 +26,8 @@ import com.m3u.smartphone.ui.material.components.Background
 import com.m3u.smartphone.ui.material.model.LocalHazeState
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -48,7 +52,30 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        // Keep the screen on only while streaming (playing or buffering).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.playerState
+                    .map {
+                        it.isPlaying ||
+                                it.playState == androidx.media3.common.Player.STATE_BUFFERING
+                    }
+                    .distinctUntilChanged()
+                    .collect { streaming ->
+                        if (streaming) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+            }
+        }
+        // Only handle the launch intent on a fresh start. After recreation (config change,
+        // process death, or reopening from Android Recents) the original shortcut intent is
+        // delivered again and would otherwise restart or switch the channel.
+        if (savedInstanceState == null) {
+            handleIntent(intent)
+        }
         setContent {
             Toolkit(
                 helper = helper,
@@ -94,15 +121,30 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent) {
+        // Brought back from Android Recents: the system re-delivers the original launch
+        // intent, which is not a new request from the user.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+
         val shortcutChannelId = intent
             .getIntExtra(Contracts.PLAYER_SHORTCUT_CHANNEL_ID, -1)
             .takeIf { it != -1 }
-        val recently =
-            intent.getBooleanExtra(Contracts.PLAYER_SHORTCUT_CHANNEL_RECENTLY, false)
+        // static shortcuts (res/xml/shortcuts.xml) may deliver the flag as a String
+        val recently = when (val extra =
+            intent.extras?.get(Contracts.PLAYER_SHORTCUT_CHANNEL_RECENTLY)) {
+            is Boolean -> extra
+            is String -> extra.toBoolean()
+            else -> false
+        }
+        if (shortcutChannelId == null && !recently) return
+
+        // Consume the extras so the same shortcut is never handled twice.
+        intent.removeExtra(Contracts.PLAYER_SHORTCUT_CHANNEL_ID)
+        intent.removeExtra(Contracts.PLAYER_SHORTCUT_CHANNEL_RECENTLY)
 
         shortcutChannelId?.let { playFromShortcuts(it) }
         if (recently) {
@@ -126,7 +168,12 @@ class PlayerActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         if (!isInPictureInPictureMode) {
-            viewModel.pauseOrContinue(false)
+            if (isFinishing) {
+                // Leaving the screen: close the connection now so releasing later is fast.
+                viewModel.stopPlayback()
+            } else {
+                viewModel.pauseOrContinue(false)
+            }
         }
     }
 

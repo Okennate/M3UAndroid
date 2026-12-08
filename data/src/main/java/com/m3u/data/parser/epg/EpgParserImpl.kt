@@ -29,16 +29,23 @@ internal class EpgParserImpl @Inject constructor() : EpgParser {
             throw XmlPullParserException("Expected XMLTV <tv> root element")
         }
 
+        val channelNamesById = mutableMapOf<String, List<String>>()
         var finished = false
         while (!finished) {
             when (parser.next()) {
                 XmlPullParser.START_TAG -> {
-                    if (parser.name == "programme") {
-                        // Structural XML errors fail the source rather than
-                        // committing a partially parsed replacement.
-                        send(parser.readProgramme())
-                    } else {
-                        parser.skip()
+                    when (parser.name) {
+                        "channel" -> {
+                            val (id, names) = parser.readChannel()
+                            if (id.isNotBlank()) channelNamesById[id] = names
+                        }
+                        "programme" -> {
+                            // Structural XML errors fail the source rather than committing a
+                            // partially parsed replacement.
+                            val programme = parser.readProgramme()
+                            send(programme.copy(channelNames = channelNamesById[programme.channel].orEmpty()))
+                        }
+                        else -> parser.skip()
                     }
                 }
 
@@ -59,6 +66,28 @@ internal class EpgParserImpl @Inject constructor() : EpgParser {
             }
         }
     }.flowOn(Dispatchers.Default)
+
+    private fun XmlPullParser.readChannel(): Pair<String, List<String>> {
+        require(XmlPullParser.START_TAG, null, "channel")
+        val id = getAttributeValue(null, "id").orEmpty()
+        val displayNames = mutableListOf<String>()
+        var finished = false
+        while (!finished) {
+            when (next()) {
+                XmlPullParser.START_TAG -> {
+                    if (name == "display-name") {
+                        readTextElement("display-name")?.let(displayNames::add)
+                    } else {
+                        skip()
+                    }
+                }
+                XmlPullParser.END_TAG -> if (name == "channel") finished = true
+                XmlPullParser.END_DOCUMENT ->
+                    throw XmlPullParserException("Unexpected end inside XMLTV channel")
+            }
+        }
+        return id to displayNames
+    }
 
     private fun XmlPullParser.readProgramme(): EpgProgramme {
         require(XmlPullParser.START_TAG, null, "programme")

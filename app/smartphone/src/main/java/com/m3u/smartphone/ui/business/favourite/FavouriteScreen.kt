@@ -70,6 +70,7 @@ fun FavoriteRoute(
     val channels = viewModel.channels.collectAsLazyPagingItems()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val zapping by viewModel.zapping.collectAsStateWithLifecycle()
+    val continueWatching by viewModel.continueWatching.collectAsStateWithLifecycle()
     val sorts = viewModel.sorts
     val sort by viewModel.sort.collectAsStateWithLifecycle()
 
@@ -103,6 +104,7 @@ fun FavoriteRoute(
         rowCount = rowCount,
         channels = channels,
         zapping = zapping,
+        continueWatching = continueWatching,
         recently = sort == Sort.RECENTLY,
         onClickChannel = { channel ->
             coroutineScope.launch {
@@ -187,6 +189,7 @@ private fun FavoriteScreen(
     rowCount: Int,
     channels: LazyPagingItems<Channel>,
     zapping: Channel?,
+    continueWatching: com.m3u.business.foryou.Recommend.CwSpec?,
     recently: Boolean,
     onClickChannel: (Channel) -> Unit,
     onLongClickChannel: (Channel) -> Unit,
@@ -202,6 +205,8 @@ private fun FavoriteScreen(
         contentPadding = contentPadding,
         channels = channels,
         zapping = zapping,
+        continueWatching = continueWatching,
+        onClickContinueWatching = { continueWatching?.let { onClickChannel(it.channel) } },
         recently = recently,
         rowCount = actualRowCount,
         onClick = onClickChannel,

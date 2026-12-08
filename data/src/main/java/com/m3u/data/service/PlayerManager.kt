@@ -41,11 +41,14 @@ interface PlayerManager {
     )
     suspend fun replay()
     fun release()
+    fun stopPlayback()
     fun clearCache()
     fun pauseOrContinue(value: Boolean)
     fun updateSpeed(race: Float)
 
-    suspend fun recordVideo(uri: Uri)
+    val isRecording: StateFlow<Boolean>
+    fun startRecording()
+    fun stopRecording()
 
     val cwPosition: SharedFlow<Long>
     suspend fun onResetPlayback(channelUrl: String)

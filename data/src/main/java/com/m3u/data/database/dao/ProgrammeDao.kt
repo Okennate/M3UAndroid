@@ -20,6 +20,24 @@ interface ProgrammeDao {
     @Query("SELECT * FROM programmes WHERE id = :id")
     suspend fun getById(id: Int): Programme?
 
+    // Programme rows get new auto-generated ids on every EPG import, so anything that has to
+    // survive a refresh (e.g. reminders) must look the programme up by this stable identity.
+    @Query(
+        """
+        SELECT * FROM programmes
+        WHERE epg_url = :epgUrl
+        AND relation_id = :relationId
+        AND start = :start
+        ORDER BY id ASC
+        LIMIT 1
+        """
+    )
+    suspend fun getByKey(
+        epgUrl: String,
+        relationId: String,
+        start: Long
+    ): Programme?
+
     @Query("""SELECT MAX("end") from programmes WHERE epg_url = :epgUrl""")
     suspend fun getMaxEndByEpgUrl(epgUrl: String): Long?
 

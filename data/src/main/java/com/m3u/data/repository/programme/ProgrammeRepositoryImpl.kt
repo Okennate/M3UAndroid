@@ -36,6 +36,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.flatMapLatest
@@ -70,10 +71,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
     override fun pagingProgrammes(
         playlistUrl: String,
         relationId: String
-    ): Flow<PagingData<Programme>> = playlistDao
-        .observeByUrl(playlistUrl)
-        .map { playlist -> playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList() }
-        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
+    ): Flow<PagingData<Programme>> = observeValidEpgUrl(playlistUrl, relationId)
         .flatMapLatest { epgUrl ->
             Pager(PagingConfig(15)) { programmeDao.pagingProgrammes(epgUrl, relationId) }.flow
         }
@@ -81,9 +79,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
     override fun observeProgrammeRange(
         playlistUrl: String,
         relationId: String
-    ): Flow<ProgrammeRange> = playlistDao.observeByUrl(playlistUrl)
-        .map { playlist -> playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList() }
-        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
+    ): Flow<ProgrammeRange> = observeValidEpgUrl(playlistUrl, relationId)
         .flatMapLatest { epgUrl ->
             epgUrl ?: return@flatMapLatest flowOf()
             programmeDao
@@ -99,6 +95,25 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
             .flatMapLatest { epgUrls ->
                 programmeDao.observeProgrammeRange(epgUrls)
             }
+
+    /**
+     * Emits the first EPG url that has programmes for [relationId] around now.
+     *
+     * Re-evaluated whenever the playlist row OR the programmes table changes, so a guide opened
+     * before an import finishes fills in as soon as the import commits. [distinctUntilChanged]
+     * keeps the Pager from being recreated when the chosen url did not change.
+     */
+    private fun observeValidEpgUrl(
+        playlistUrl: String,
+        relationId: String
+    ): Flow<String?> = playlistDao.observeByUrl(playlistUrl)
+        .map { playlist -> playlist?.epgUrlsOrXtreamXmlUrl() ?: emptyList() }
+        .flatMapLatest { epgUrls ->
+            if (epgUrls.isEmpty()) flowOf(epgUrls)
+            else programmeDao.observeProgrammeRange(epgUrls).map { epgUrls }
+        }
+        .map { epgUrls -> findValidEpgUrl(epgUrls, relationId, defaultProgrammeRange) }
+        .distinctUntilChanged()
 
     private val defaultProgrammeRange: ProgrammeRange
         get() = with(Clock.System.now()) {
@@ -130,6 +145,12 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getById(id: Int): Programme? = programmeDao.getById(id)
+
+    override suspend fun getByKey(
+        epgUrl: String,
+        channelId: String,
+        start: Long
+    ): Programme? = programmeDao.getByKey(epgUrl, channelId, start)
 
     override suspend fun getProgrammeCurrently(channelId: Int): Programme? {
         val channel = channelDao.get(channelId) ?: return null
@@ -205,14 +226,24 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
                                 }
                                 .flatMap { playlistUrl ->
                                     channelDao.getByPlaylistUrl(playlistUrl)
-                                        .mapNotNull { channel ->
-                                            channel.relationId?.takeIf(String::isNotBlank)
+                                        .flatMap { channel ->
+                                            val relationId = channel.relationId
+                                                ?.takeIf(String::isNotBlank)
+                                                ?: channel.title.takeIf(String::isNotBlank)
+                                            if (relationId == null) emptyList()
+                                            else listOfNotNull(channel.relationId, channel.title)
+                                                .filter(String::isNotBlank)
+                                                .map { normalizeEpgChannelKey(it) to relationId }
                                         }
                                 }
-                                .toSet()
+                                .groupBy({ it.first }, { it.second })
+                                .mapNotNull { (key, values) ->
+                                    values.distinct().singleOrNull()?.let { key to it }
+                                }
+                                .toMap()
                             if (allowedChannelIds.isEmpty()) {
                                 throw IOException(
-                                    "No playlist tvg-id values are available for EPG matching"
+                                    "No playlist channel IDs or names are available for EPG matching"
                                 )
                             }
 
@@ -259,7 +290,7 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
 
     private suspend fun stageProgrammes(
         epgUrl: String,
-        allowedChannelIds: Set<String>,
+        allowedChannelIds: Map<String, String>,
     ): Pair<BoundedJsonlRecordStaging<Programme>, Int> {
         val staging = BoundedJsonlRecordStaging.create(
             cacheDirectory = File(context.cacheDir, EPG_STAGING_DIRECTORY),
@@ -276,10 +307,22 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
             withContext(Dispatchers.IO) {
                 downloadProgrammes(epgUrl)
                     .filter { programme ->
-                        programme.channel.isNotBlank() && programme.channel in allowedChannelIds
+                        programme.channel.isNotBlank() &&
+                            (normalizeEpgChannelKey(programme.channel) in allowedChannelIds ||
+                                programme.channelNames.any {
+                                    normalizeEpgChannelKey(it) in allowedChannelIds
+                                })
                     }
                     .mapNotNull { source ->
-                        runCatching { source.toProgramme(epgUrl) }
+                        val relationId = (sequenceOf(source.channel) + source.channelNames.asSequence())
+                            .mapNotNull { name ->
+                                allowedChannelIds[normalizeEpgChannelKey(name)]
+                            }
+                            .distinct()
+                            .singleOrNull() ?: return@mapNotNull null
+                        runCatching {
+                            source.toProgramme(epgUrl).copy(channelId = relationId)
+                        }
                             .getOrNull()
                             ?.takeIf { programme ->
                                 programme.start > 0L && programme.end > programme.start
@@ -374,6 +417,13 @@ internal class ProgrammeRepositoryImpl @Inject constructor(
 
 
 internal const val EPG_CACHE_TTL_MILLIS = 6 * 60 * 60 * 1000L
+
+/**
+ * Normalizes an XMLTV channel ID or display name for fallback matching.
+ * Ambiguous aliases are discarded while the playlist alias map is built.
+ */
+private fun normalizeEpgChannelKey(value: String): String =
+    value.trim().lowercase().filter(Char::isLetterOrDigit)
 
 internal fun shouldSkipEpgRefresh(
     ignoreCache: Boolean,

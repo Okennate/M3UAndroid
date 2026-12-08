@@ -66,6 +66,7 @@ import androidx.paging.compose.LazyPagingItems
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.preferenceOf
 import com.m3u.data.database.model.Programme
+import com.m3u.data.worker.ProgrammeReminder
 import com.m3u.data.database.model.ProgrammeRange
 import com.m3u.data.database.model.ProgrammeRange.Companion.HOUR_LENGTH
 import com.m3u.i18n.R.string
@@ -208,7 +209,7 @@ internal fun ProgramGuide(
                 if (programme != null) {
                     ProgrammeCell(
                         programme = programme,
-                        inReminder = programme.id in programmeReminderIds,
+                        inReminder = ProgrammeReminder.keyOf(programme) in programmeReminderIds,
                         onPressed = { onProgrammePressed(programme) }
                     )
                 } else {

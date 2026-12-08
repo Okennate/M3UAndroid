@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -75,6 +77,7 @@ import com.m3u.data.database.model.Episode
 import com.m3u.data.database.model.Programme
 import com.m3u.data.database.model.ProgrammeRange
 import com.m3u.data.service.MediaCommand
+import com.m3u.data.worker.ProgrammeReminder
 import com.m3u.i18n.R.string
 import com.m3u.smartphone.TimeUtils.formatEOrSh
 import com.m3u.smartphone.TimeUtils.toEOrSh
@@ -95,6 +98,7 @@ import androidx.compose.ui.graphics.Color
 @Composable
 internal fun PlayerPanel(
     title: String,
+    qualityLabel: String?,
     playlistTitle: String,
     channelId: Int,
     isChannelsSupported: Boolean,
@@ -144,6 +148,7 @@ internal fun PlayerPanel(
 
         PlayerPanelImpl(
             title = title,
+            qualityLabel = qualityLabel,
             playlistTitle = playlistTitle,
             channelId = channelId,
             isChannelsSupported = isChannelsSupported,
@@ -244,7 +249,7 @@ internal fun PlayerPanel(
                                 val isReminderShowing = Clock.System.now()
                                     .toEpochMilliseconds() < currentProgramme.start
                                 if (isReminderShowing) {
-                                    val inReminder = currentProgramme.id in programmeReminderIds
+                                    val inReminder = ProgrammeReminder.keyOf(currentProgramme) in programmeReminderIds
                                     IconButton(
                                         onClick = {
                                             if (inReminder) onCancelRemindProgramme(currentProgramme)
@@ -296,6 +301,7 @@ internal fun PlayerPanel(
 @Composable
 fun PlayerPanelImpl(
     title: String,
+    qualityLabel: String? = null,
     playlistTitle: String,
     channelId: Int,
     isChannelsSupported: Boolean,
@@ -330,14 +336,29 @@ fun PlayerPanelImpl(
                 modifier = Modifier
                     .weight(1f)
             ) {
-                Text(
-                    text = title.trim(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.basicMarquee()
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title.trim(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .basicMarquee()
+                    )
+                    if (qualityLabel != null) {
+                        Text(
+                            text = qualityLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = LocalContentColor.current.copy(0.54f),
+                            fontFamily = FontFamilies.LexendExa,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(start = spacing.small)
+                        )
+                    }
+                }
                 Text(
                     text = playlistTitle.trim(),
                     style = MaterialTheme.typography.labelMedium,
@@ -359,26 +380,57 @@ fun PlayerPanelImpl(
         }
 
 
-        if (isChannelsSupported) {
-            ChannelGallery(
-                // TODO
-                value = ChannelGalleryValue.PagingChannel(channels, channelId),
-                isPanelExpanded = isPanelExpanded,
-                vertical = !isProgrammeSupported
-            )
-        }
+        if (isChannelsSupported && isProgrammeSupported) {
+            val pagerState = rememberPagerState(pageCount = { 2 })
+            val coroutineScope = rememberCoroutineScope()
 
-        if (isProgrammeSupported) {
-            ProgramGuide(
-                isPanelExpanded = isPanelExpanded,
-                programmes = programmes,
-                range = programmeRange,
-                programmeReminderIds = programmeReminderIds,
-                onProgrammePressed = onProgrammePressed,
+
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-            )
+            ) { page ->
+                if (page == 0) {
+                    ChannelGallery(
+                        value = ChannelGalleryValue.PagingChannel(channels, channelId),
+                        isPanelExpanded = isPanelExpanded,
+                        vertical = true,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    ProgramGuide(
+                        isPanelExpanded = isPanelExpanded,
+                        programmes = programmes,
+                        range = programmeRange,
+                        programmeReminderIds = programmeReminderIds,
+                        onProgrammePressed = onProgrammePressed,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        } else {
+            if (isChannelsSupported) {
+                ChannelGallery(
+                    value = ChannelGalleryValue.PagingChannel(channels, channelId),
+                    isPanelExpanded = isPanelExpanded,
+                    vertical = true,
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+
+            if (isProgrammeSupported) {
+                ProgramGuide(
+                    isPanelExpanded = isPanelExpanded,
+                    programmes = programmes,
+                    range = programmeRange,
+                    programmeReminderIds = programmeReminderIds,
+                    onProgrammePressed = onProgrammePressed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            }
         }
     }
 }

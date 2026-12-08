@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.util.Log
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -63,6 +64,18 @@ class SubscriptionWorker @AssistedInject constructor(
         ATOMIC_NOTIFICATION_ID.incrementAndGet()
     }
 
+    /**
+     * The real reason, so a failure is diagnosable from the notification instead of a bare
+     * "unknown error" (HTTP code, "no programmes matching tvg-id", parse errors, ...).
+     */
+    private fun errorText(cause: Throwable?): String {
+        val unknown = context.getString(string.ui_error_unknown)
+        val detail = cause?.message?.trim()?.takeIf { it.isNotEmpty() }
+            ?: cause?.javaClass?.simpleName
+            ?: return unknown
+        return "$unknown: ${detail.take(MAX_ERROR_DETAIL_LENGTH)}"
+    }
+
     override suspend fun doWork(): Result = coroutineScope {
         dataSource ?: return@coroutineScope Result.failure()
         createChannel()
@@ -74,8 +87,9 @@ class SubscriptionWorker @AssistedInject constructor(
                 }
 
                 else -> {
+                    Log.e(LOG_TAG, "Subscription work failed: $dataSource $url", cause)
                     createN10nBuilder()
-                        .setContentText(context.getString(string.ui_error_unknown))
+                        .setContentText(errorText(cause))
                         .setActions(retryAction)
                         .setColor(Color.RED)
                         .buildThenNotify()
@@ -161,8 +175,9 @@ class SubscriptionWorker @AssistedInject constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
+                    Log.e(LOG_TAG, "EPG refresh failed: $playlistUrl", e)
                     createN10nBuilder()
-                        .setContentText(context.getString(string.ui_error_unknown))
+                        .setContentText(errorText(e))
                         .setActions(retryAction)
                         .setColor(Color.RED)
                         .buildThenNotify()
@@ -218,8 +233,9 @@ class SubscriptionWorker @AssistedInject constructor(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (e: Exception) {
+                            Log.e(LOG_TAG, "Xtream refresh failed: $url", e)
                             createN10nBuilder()
-                                .setContentText(context.getString(string.ui_error_unknown))
+                                .setContentText(errorText(e))
                                 .setActions(retryAction)
                                 .setColor(Color.RED)
                                 .buildThenNotify()
@@ -311,6 +327,8 @@ class SubscriptionWorker @AssistedInject constructor(
     }
 
     companion object {
+        private const val LOG_TAG = "SubscriptionWorker"
+        private const val MAX_ERROR_DETAIL_LENGTH = 160
         private const val CHANNEL_ID = "subscribe_channel"
         private const val INPUT_STRING_TITLE = "title"
         private const val INPUT_STRING_URL = "url"

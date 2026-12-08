@@ -92,15 +92,12 @@ class ForyouViewModel @Inject constructor(
             initialValue = Duration.INFINITE
         )
 
-    val specs = combine(
-        unseensDuration.flatMapLatest { channelRepository.observeAllUnseenFavorites(it) },
-        channelRepository.observePlayedRecently(),
-    ) { channels, playedRecently ->
-        listOfNotNull<Recommend.Spec>(
-            playedRecently?.let { Recommend.CwSpec(it, playerManager.getCwPosition(it.url)) },
-            *(channels.map { channel -> Recommend.UnseenSpec(channel) }.take(8).toTypedArray())
-        )
-    }
+    val specs = unseensDuration
+        .flatMapLatest { channelRepository.observeAllUnseenFavorites(it) }
+        .map { channels ->
+            channels.map { channel -> Recommend.UnseenSpec(channel) }
+                .take(8)
+        }
         .flowOn(Dispatchers.IO)
         .stateIn(
             scope = viewModelScope,

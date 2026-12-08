@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -13,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DataSource
@@ -37,21 +39,14 @@ import androidx.media3.exoplayer.trackselection.TrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
-import androidx.media3.muxer.FragmentedMp4Muxer
-import androidx.media3.muxer.Mp4Muxer
 import androidx.media3.session.MediaSession
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.DefaultEncoderFactory
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.InAppFragmentedMp4Muxer
-import androidx.media3.transformer.InAppMp4Muxer
-import androidx.media3.transformer.TransformationRequest
-import androidx.media3.transformer.Transformer
 import com.m3u.core.foundation.architecture.Publisher
+import com.m3u.core.foundation.architecture.preferences.BufferSize
+import com.m3u.core.foundation.architecture.preferences.NetworkTimeout
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.ReconnectMode
 import com.m3u.core.foundation.architecture.preferences.Settings
+import com.m3u.core.foundation.architecture.preferences.VideoQuality
 import com.m3u.core.foundation.architecture.preferences.get
 import com.m3u.data.SSLs
 import com.m3u.data.api.OkhttpClient
@@ -74,6 +69,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -83,6 +79,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -93,18 +90,25 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+
+private const val THUMBNAIL_PARALLELISM = 2
+private const val THUMBNAIL_PURGE_AGE_MS = 7L * 24 * 60 * 60 * 1000
 
 class PlayerManagerImpl @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -120,6 +124,17 @@ class PlayerManagerImpl @Inject constructor(
     private val timber = Timber.tag("PlayerManagerImpl")
     private val mainCoroutineScope = CoroutineScope(Dispatchers.Main)
     private val ioCoroutineScope = CoroutineScope(Dispatchers.IO)
+
+    private val streamRecorder = StreamRecorder(context)
+    override val isRecording = streamRecorder.isRecording
+
+    override fun startRecording() {
+        streamRecorder.start()
+    }
+
+    override fun stopRecording() {
+        streamRecorder.stop()
+    }
 
     private val channelPreferenceProvider = ChannelPreferenceProvider(
         directory = context.cacheDir.resolve("channel-preferences"),
@@ -211,6 +226,19 @@ class PlayerManagerImpl @Inject constructor(
                 }
             }
         }
+        // Apply quality changes immediately, without restarting the channel.
+        mainCoroutineScope.launch {
+            settings.data
+                .map { it[PreferencesKeys.VIDEO_QUALITY] ?: VideoQuality.P240 }
+                .distinctUntilChanged()
+                .collect { quality ->
+                    player.value?.let { activePlayer ->
+                        activePlayer.trackSelectionParameters = activePlayer
+                            .trackSelectionParameters
+                            .withVideoQuality(quality)
+                    }
+                }
+        }
         mainCoroutineScope.launch {
             while (true) {
                 ensureActive()
@@ -224,6 +252,7 @@ class PlayerManagerImpl @Inject constructor(
         command: MediaCommand,
         applyContinueWatching: Boolean
     ) {
+        streamRecorder.stop() // a new channel ends any recording
         val generation = providerSessionState.beginGeneration()
         playbackStateEvent.value = PlaybackStateEvent(
             generation = generation.value,
@@ -299,7 +328,7 @@ class PlayerManagerImpl @Inject constructor(
                 val licenseType = channel.licenseType.orEmpty()
                 val licenseKey = channel.licenseKey.orEmpty()
 
-                channelRepository.reportPlayed(channel.id)
+                schedulePlayedReport(channel.id)
                 if (!providerSessionState.isCurrent(generation)) return
 
                 val playlist = playlistRepository.get(channel.playlistUrl)
@@ -355,6 +384,14 @@ class PlayerManagerImpl @Inject constructor(
         if (!providerSessionState.isCurrent(generation)) return
         val rtmp: Boolean = Url(url).protocol.name == "rtmp"
         val tunneling = settings[PreferencesKeys.TUNNELING]
+        val tuning = PlaybackTuning(
+            videoQuality = settings[PreferencesKeys.VIDEO_QUALITY],
+            bufferSize = settings[PreferencesKeys.BUFFER_SIZE],
+            networkTimeout = settings[PreferencesKeys.NETWORK_TIMEOUT],
+            retryCount = settings[PreferencesKeys.RETRY_COUNT],
+            liveDelaySeconds = settings[PreferencesKeys.LIVE_DELAY],
+            smoothQualitySwitching = settings[PreferencesKeys.SMOOTH_QUALITY_SWITCHING],
+        )
 
         val mimeType = when (val chain = chain) {
             is MimetypeChain.Remembered -> chain.mimeType
@@ -390,6 +427,7 @@ class PlayerManagerImpl @Inject constructor(
                 requestHeaders = requestHeaders,
                 providerPlayback = providerPlayback,
                 providerPlaybackAllowsCrossOrigin = providerPlaybackAllowsCrossOrigin,
+                networkTimeout = tuning.networkTimeout,
             )
         }
         val extractorsFactory = DefaultExtractorsFactory().setTsExtractorFlags(
@@ -397,12 +435,14 @@ class PlayerManagerImpl @Inject constructor(
         )
         val mediaExtractor = MediaExtractorCompat(extractorsFactory, dataSourceFactory)
         val mediaSourceFactory = when (mimeType) {
-            MimeTypes.APPLICATION_M3U8 -> HlsMediaSource.Factory(dataSourceFactory)
-                .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+            MimeTypes.APPLICATION_M3U8 -> HlsMediaSource.Factory(
+                RecordingHlsDataSourceFactory(dataSourceFactory, streamRecorder)
+            )
+                .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(tuning.retryCount))
                 .setExtractorFactory(DefaultHlsExtractorFactory())
 
             MimeTypes.APPLICATION_SS -> ProgressiveMediaSource.Factory(
-                dataSourceFactory,
+                RecordingDataSourceFactory(dataSourceFactory, streamRecorder),
                 extractorsFactory
             )
 
@@ -411,7 +451,14 @@ class PlayerManagerImpl @Inject constructor(
                 .setForceUseRtpTcp(true)
                 .setSocketFactory(SSLs.TLSTrustAll.socketFactory)
 
-            else -> DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+            else -> DefaultMediaSourceFactory(
+                if (mimeType == MimeTypes.APPLICATION_MPD || url.contains(".m3u8", ignoreCase = true)) {
+                    dataSourceFactory // playlists/manifests: not recordable here
+                } else {
+                    RecordingDataSourceFactory(dataSourceFactory, streamRecorder)
+                },
+                extractorsFactory
+            )
         }
         timber.d("media-source-factory: ${mediaSourceFactory::class.qualifiedName}")
         if (licenseType.isNotEmpty()) {
@@ -449,7 +496,7 @@ class PlayerManagerImpl @Inject constructor(
             .setUri(url)
             .setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(20_000L)
+                    .setTargetOffsetMs(tuning.liveDelaySeconds * 1_000L)
                     .build()
             )
             .build()
@@ -460,6 +507,7 @@ class PlayerManagerImpl @Inject constructor(
             mediaSource = mediaSource,
             mediaExtractor = mediaExtractor,
             tunneling = tunneling,
+            tuning = tuning,
         ) ?: return
         mainCoroutineScope.launch {
             if (!providerSessionState.isCurrent(generation)) return@launch
@@ -522,6 +570,10 @@ class PlayerManagerImpl @Inject constructor(
     }
 
     private fun releasePlayer() {
+        val startedAt = SystemClock.elapsedRealtime()
+        // Closing the recording file can block on disk, so keep it off the main thread.
+        ioCoroutineScope.launch { streamRecorder.stop() }
+        flushPlayedReport()
         synchronized(playerLifecycleLock) {
             extractor = null
             activeRequestHeaders = emptyMap()
@@ -542,6 +594,59 @@ class PlayerManagerImpl @Inject constructor(
             activePlayerListener = null
             activePlayerGeneration = null
             player.value = null
+        }
+        val took = SystemClock.elapsedRealtime() - startedAt
+        if (took > 200) {
+            timber.w("releasePlayer took ${took}ms on ${Thread.currentThread().name}")
+        } else {
+            timber.d("releasePlayer took ${took}ms")
+        }
+    }
+
+    /**
+     * Stops loading and playing right away but keeps the player instance.
+     * Called when the player screen starts closing, so by the time the player is
+     * released its connection is already closed and release() returns quickly.
+     */
+    override fun stopPlayback() {
+        val startedAt = SystemClock.elapsedRealtime()
+        player.value?.stop()
+        timber.d("stopPlayback took ${SystemClock.elapsedRealtime() - startedAt}ms")
+    }
+
+    // Writing "seen" changes the streams table, which makes every channel list query
+    // run again. Do it a while after playback starts (or when it ends, whichever is
+    // first) instead of at the exact moment a channel opens.
+    private val playedReportLock = Any()
+    private var pendingPlayedChannelId: Int? = null
+    private var pendingPlayedJob: Job? = null
+
+    private fun schedulePlayedReport(channelId: Int) {
+        flushPlayedReport()
+        synchronized(playedReportLock) {
+            pendingPlayedChannelId = channelId
+            pendingPlayedJob = ioCoroutineScope.launch {
+                delay(PLAYED_REPORT_DELAY_SECONDS.seconds)
+                flushPlayedReport()
+            }
+        }
+    }
+
+    private fun flushPlayedReport() {
+        val channelId: Int?
+        val job: Job?
+        synchronized(playedReportLock) {
+            channelId = pendingPlayedChannelId
+            job = pendingPlayedJob
+            pendingPlayedChannelId = null
+            pendingPlayedJob = null
+        }
+        job?.cancel()
+        if (channelId != null) {
+            ioCoroutineScope.launch {
+                runCatching { channelRepository.reportPlayed(channelId) }
+                    .onFailure { timber.w(it, "reportPlayed failed") }
+            }
         }
     }
 
@@ -587,7 +692,10 @@ class PlayerManagerImpl @Inject constructor(
 
     override suspend fun reloadThumbnail(channelUrl: String): Uri? {
         val channelPreference = getChannelPreference(channelUrl)
-        return channelPreference?.thumbnail
+        // A thumbnail whose file was purged must not be handed to the UI as if it still existed.
+        return channelPreference?.thumbnail?.takeIf { uri ->
+            uri.scheme != "file" || uri.toLocalFile()?.isFile == true
+        }
     }
 
     private val thumbnailDir by lazy {
@@ -598,41 +706,87 @@ class PlayerManagerImpl @Inject constructor(
         }
     }
 
+    private val thumbnailPolicy = ThumbnailRefreshPolicy()
+
+    // Each capture opens the live stream and decodes a frame, so only a couple may run at once.
+    // Waiting for a permit is cancellable: channels scrolled off screen leave the queue before
+    // any network or decoding work has started for them.
+    private val thumbnailPermits = Semaphore(THUMBNAIL_PARALLELISM)
+    private val thumbnailsPurged = AtomicBoolean(false)
+
+    private fun Uri?.toLocalFile(): File? =
+        this?.takeIf { it.scheme == "file" }?.path?.let { File(it) }
+
+    private fun purgeStaleThumbnails() {
+        if (!thumbnailsPurged.compareAndSet(false, true)) return
+        val cutoff = System.currentTimeMillis() - THUMBNAIL_PURGE_AGE_MS
+        thumbnailDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) file.delete()
+        }
+    }
+
     override suspend fun syncThumbnail(channelUrl: String): Uri? = withContext(Dispatchers.IO) {
-        val thumbnail = Codecs.getThumbnail(context, channelUrl.toUri()) ?: return@withContext null
-        val filename = UUID.randomUUID().toString() + ".jpeg"
-        val file = File(thumbnailDir, filename)
-        while (!file.createNewFile()) {
+        purgeStaleThumbnails()
+        thumbnailPermits.withPermit {
+            val now = System.currentTimeMillis()
+            // Read inside the permit: a request queued ahead of this one may just have captured it.
+            val existingUri = getChannelPreference(channelUrl)?.thumbnail
+            val existingFile = existingUri.toLocalFile()
+            val existingUsable = existingFile != null && existingFile.isFile
+            val existing = existingUri.takeIf { existingUsable }
+
+            if (existingFile != null && existingUsable &&
+                thumbnailPolicy.isFresh(existingFile.lastModified(), now)
+            ) {
+                return@withPermit existing
+            }
+            if (thumbnailPolicy.isBackedOff(channelUrl, now)) {
+                return@withPermit existing
+            }
+
+            val thumbnail = Codecs.getThumbnail(context, channelUrl.toUri())
+            if (thumbnail == null) {
+                thumbnailPolicy.recordFailure(channelUrl, now)
+                // Keep showing the old thumbnail rather than dropping back to the plain cover.
+                return@withPermit existing
+            }
+            thumbnailPolicy.recordSuccess(channelUrl)
             ensureActive()
-            file.delete()
+
+            val filename = UUID.randomUUID().toString() + ".jpeg"
+            val file = File(thumbnailDir, filename)
+            while (!file.createNewFile()) {
+                ensureActive()
+                file.delete()
+            }
+            FileOutputStream(file).use {
+                thumbnail.compress(Bitmap.CompressFormat.JPEG, 50, it)
+            }
+            val uri = file.toUri()
+            addChannelPreference(
+                channelUrl,
+                getChannelPreference(channelUrl)?.copy(
+                    thumbnail = uri
+                ) ?: ChannelPreference(thumbnail = uri)
+            )
+            // Replaced thumbnails used to pile up in the cache forever.
+            if (existingFile != null && existingFile.parentFile == thumbnailDir) {
+                existingFile.delete()
+            }
+            uri
         }
-        FileOutputStream(file).use {
-            thumbnail.compress(Bitmap.CompressFormat.JPEG, 50, it)
-        }
-        val uri = file.toUri()
-        addChannelPreference(
-            channelUrl,
-            getChannelPreference(channelUrl)?.copy(
-                thumbnail = uri
-            ) ?: ChannelPreference(thumbnail = uri)
-        )
-        uri
     }
 
     private fun createPlayer(
         mediaSourceFactory: MediaSource.Factory,
         tunneling: Boolean,
+        tuning: PlaybackTuning,
         listener: Player.Listener,
     ): ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(mediaSourceFactory)
         .setRenderersFactory(renderersFactory)
-        .setTrackSelector(createTrackSelector(tunneling))
-        .setLoadControl(
-            DefaultLoadControl.Builder()
-                .setBufferDurationsMs(10_000, 20_000, 2_000, 5_000)
-                .setBackBuffer(0, false)
-                .build()
-        )
+        .setTrackSelector(createTrackSelector(tunneling, tuning))
+        .setLoadControl(createLoadControl(tuning.bufferSize))
         .setHandleAudioBecomingNoisy(true)
         .build()
         .apply {
@@ -651,6 +805,7 @@ class PlayerManagerImpl @Inject constructor(
         mediaSource: MediaSource,
         mediaExtractor: MediaExtractorCompat,
         tunneling: Boolean,
+        tuning: PlaybackTuning,
     ): ExoPlayer? {
         var result: ExoPlayer? = null
         providerSessionState.runIfCurrent(generation) {
@@ -660,6 +815,7 @@ class PlayerManagerImpl @Inject constructor(
                     createPlayer(
                         mediaSourceFactory = mediaSourceFactory,
                         tunneling = tunneling,
+                        tuning = tuning,
                         listener = listener,
                     ).also { createdPlayer ->
                         timber.d("player instance updated")
@@ -706,20 +862,34 @@ class PlayerManagerImpl @Inject constructor(
         Codecs.createRenderersFactory(context)
     }
 
-   private fun createTrackSelector(tunneling: Boolean): TrackSelector {
-    val adaptiveFactory = AdaptiveTrackSelection.Factory(
-        20_000, 25_000, 25_000, 0.65f
-    )
-    return DefaultTrackSelector(context, adaptiveFactory).apply {
-        setParameters(
-            buildUponParameters()
-                .setMaxVideoSize(Int.MAX_VALUE, 240)
-                .setMaxVideoBitrate(300_000)
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .setTunnelingEnabled(tunneling)
-        )
+    private fun createLoadControl(bufferSize: Int): DefaultLoadControl {
+        val (min, max, forPlayback, afterStall) = BufferSize.durations(bufferSize)
+        return DefaultLoadControl.Builder()
+            .setBufferDurationsMs(min, max, forPlayback, afterStall)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .setBackBuffer(0, false)
+            .build()
     }
-}
+
+    private fun createTrackSelector(
+        tunneling: Boolean,
+        tuning: PlaybackTuning,
+    ): TrackSelector {
+        val adaptiveFactory = if (tuning.smoothQualitySwitching) {
+            // Go up slowly, come down quickly, trust less of the measured bandwidth.
+            AdaptiveTrackSelection.Factory(20_000, 8_000, 25_000, 0.6f)
+        } else {
+            AdaptiveTrackSelection.Factory(20_000, 25_000, 25_000, 0.65f)
+        }
+        return DefaultTrackSelector(context, adaptiveFactory).apply {
+            setParameters(
+                buildUponParameters()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .setTunnelingEnabled(tunneling)
+                    .also { it.applyVideoQuality(tuning.videoQuality) }
+            )
+        }
+    }
 
     private fun createHttpDataSourceFactory(
         url: String,
@@ -727,8 +897,9 @@ class PlayerManagerImpl @Inject constructor(
         requestHeaders: Map<String, String>,
         providerPlayback: Boolean,
         providerPlaybackAllowsCrossOrigin: Boolean,
+        networkTimeout: Int,
     ): DataSource.Factory {
-        val client = if (providerPlayback) {
+        val baseClient = if (providerPlayback) {
             providerOkHttpClient.withProviderPlaybackHeaders(
                 entryUrl = url,
                 headers = requestHeaders,
@@ -737,6 +908,15 @@ class PlayerManagerImpl @Inject constructor(
         } else {
             okHttpClient
         }
+        val client = NetworkTimeout.seconds(networkTimeout)
+            ?.let { (connect, read) ->
+                // Slow networks need more time to connect and to deliver each chunk.
+                baseClient.newBuilder()
+                    .connectTimeout(connect, TimeUnit.SECONDS)
+                    .readTimeout(read, TimeUnit.SECONDS)
+                    .build()
+            }
+            ?: baseClient
         val upstream = OkHttpDataSource.Factory(client)
             .setUserAgent(userAgent)
         if (!providerPlayback) {
@@ -776,6 +956,45 @@ class PlayerManagerImpl @Inject constructor(
             playbackStateEvent.value = PlaybackStateEvent(
                 generation = generation,
                 state = state,
+            )
+        }
+    }
+
+    // "Only when failed": when playback fails (not when it ends), try again a few times.
+    @Volatile
+    private var failureReconnectAttempts = 0
+
+    @Volatile
+    private var failureReconnectUrl = ""
+
+    private fun isTransientNetworkError(errorCode: Int): Boolean = when (errorCode) {
+        PlaybackException.ERROR_CODE_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> true
+
+        else -> false
+    }
+
+    private fun reconnectAfterFailure(generation: Long) {
+        mainCoroutineScope.launch {
+            val mode = settings[PreferencesKeys.RECONNECT_MODE]
+            if (mode != ReconnectMode.RETRY && mode != ReconnectMode.RECONNECT) return@launch
+            val url = chain.url
+            if (url != failureReconnectUrl) {
+                failureReconnectUrl = url
+                failureReconnectAttempts = 0
+            }
+            if (failureReconnectAttempts >= 5) return@launch
+            failureReconnectAttempts++
+            val command = mediaCommand.value
+            delay(3_000L * failureReconnectAttempts) // wait longer after each failure
+            val replayGeneration = providerSessionState.beginGenerationIfCurrent(generation)
+                ?: return@launch
+            replay(
+                generation = replayGeneration,
+                command = command,
             )
         }
     }
@@ -844,6 +1063,7 @@ class PlayerManagerImpl @Inject constructor(
                         generation = generation,
                         reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                     )
+                    reconnectAfterFailure(generation)
                 }
 
                 else -> {
@@ -853,6 +1073,11 @@ class PlayerManagerImpl @Inject constructor(
                             generation = generation,
                             reason = ProviderPlaybackCloseReason.PLAYBACK_FAILED,
                         )
+                        // Retrying cannot fix a decoder, DRM, cleartext or "file not found"
+                        // error; it would only keep the loading screen up for minutes.
+                        if (isTransientNetworkError(exception.errorCode)) {
+                            reconnectAfterFailure(generation)
+                        }
                     }
                     playbackException.value = exception
                 }
@@ -875,6 +1100,7 @@ class PlayerManagerImpl @Inject constructor(
     ) {
         providerSessionState.runIfCurrent(generation) {
             this.isPlaying.value = isPlaying
+            if (isPlaying) failureReconnectAttempts = 0
         }
     }
 
@@ -895,97 +1121,6 @@ class PlayerManagerImpl @Inject constructor(
     override fun updateSpeed(race: Float) {
         player.value?.apply {
             setPlaybackSpeed(race.coerceAtLeast(0.1f))
-        }
-    }
-
-    override suspend fun recordVideo(uri: Uri) {
-        withContext(Dispatchers.Main) {
-            try {
-                val currentPlayer = player.value ?: return@withContext
-                val tracksGroup = currentPlayer.currentTracks.groups.first {
-                    it.type == C.TRACK_TYPE_VIDEO
-                } ?: return@withContext
-                val formats = (0 until tracksGroup.length).mapNotNull {
-                    if (!tracksGroup.isTrackSupported(it)) null
-                    else tracksGroup.getTrackFormat(it)
-                }
-                    .mapNotNull { it.containerMimeType ?: it.sampleMimeType }
-                val (mimeType, muxerFactory) = when {
-                    formats.any { it in FragmentedMp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES } -> {
-                        val mimeType =
-                            formats.first { it in FragmentedMp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES }
-                        val muxerFactory = InAppFragmentedMp4Muxer.Factory()
-                        mimeType to muxerFactory
-                    }
-
-                    formats.any { it in Mp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES } -> {
-                        val mimeType =
-                            formats.first { it in Mp4Muxer.SUPPORTED_VIDEO_SAMPLE_MIME_TYPES }
-                        val muxerFactory = InAppMp4Muxer.Factory()
-                        mimeType to muxerFactory
-                    }
-
-                    else -> {
-                        timber.e("Failed to record frame, Unsupported video formats: $formats")
-                        return@withContext
-                    }
-                }
-                val transformer = Transformer.Builder(context)
-                    .setMuxerFactory(muxerFactory)
-                    .setVideoMimeType(mimeType)
-                    .setEncoderFactory(
-                        DefaultEncoderFactory.Builder(context.applicationContext)
-                            .setEnableFallback(true)
-//                        .setRequestedVideoEncoderSettings(
-//                            VideoEncoderSettings.Builder()
-//                                .
-//                                .build()
-//                        )
-                            .build()
-                    )
-                    .addListener(
-                        object : Transformer.Listener {
-                            override fun onCompleted(
-                                composition: Composition,
-                                exportResult: ExportResult
-                            ) {
-                                super.onCompleted(composition, exportResult)
-                                timber.d("transformer, onCompleted")
-                            }
-
-                            override fun onError(
-                                composition: Composition,
-                                exportResult: ExportResult,
-                                exportException: ExportException
-                            ) {
-                                super.onError(composition, exportResult, exportException)
-                                timber.e(exportException, "transformer, onError")
-                            }
-
-                            override fun onFallbackApplied(
-                                composition: Composition,
-                                originalTransformationRequest: TransformationRequest,
-                                fallbackTransformationRequest: TransformationRequest
-                            ) {
-                                super.onFallbackApplied(
-                                    composition,
-                                    originalTransformationRequest,
-                                    fallbackTransformationRequest
-                                )
-                            }
-                        }
-                    )
-                    .build()
-
-                withContext(Dispatchers.Main) {
-                    transformer.start(
-                        MediaItem.fromUri(chain.url),
-                        uri.path.orEmpty()
-                    )
-                }
-            } finally {
-                timber.d("Record frame completed")
-            }
         }
     }
 
@@ -1197,6 +1332,41 @@ class PlayerManagerImpl @Inject constructor(
         channelPreferenceProvider[channelUrl] = channelPreference
     }
 }
+
+private const val PLAYED_REPORT_DELAY_SECONDS = 15
+
+/** Playback options chosen by the user in Settings. */
+private data class PlaybackTuning(
+    val videoQuality: Int,
+    val bufferSize: Int,
+    val networkTimeout: Int,
+    val retryCount: Int,
+    val liveDelaySeconds: Int,
+    val smoothQualitySwitching: Boolean,
+)
+
+/**
+ * Applies the user's video quality choice. [VideoQuality.AUTO] removes every cap.
+ * A video track picked manually from the player menu is cleared so the new
+ * quality takes effect.
+ */
+private fun TrackSelectionParameters.Builder.applyVideoQuality(
+    quality: Int
+): TrackSelectionParameters.Builder {
+    clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+    setForceLowestBitrate(quality == VideoQuality.LOWEST)
+    if (quality == VideoQuality.AUTO || quality == VideoQuality.LOWEST) {
+        clearVideoSizeConstraints()
+        setMaxVideoBitrate(Int.MAX_VALUE)
+    } else {
+        setMaxVideoSize(Int.MAX_VALUE, quality)
+        setMaxVideoBitrate(VideoQuality.maxBitrate(quality) ?: Int.MAX_VALUE)
+    }
+    return this
+}
+
+private fun TrackSelectionParameters.withVideoQuality(quality: Int): TrackSelectionParameters =
+    buildUpon().applyVideoQuality(quality).build()
 
 fun VideoSize.toRect(): Rect {
     return Rect(0, 0, width, height)

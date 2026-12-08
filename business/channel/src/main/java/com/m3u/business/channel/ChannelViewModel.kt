@@ -2,7 +2,6 @@ package com.m3u.business.channel
 
 import android.annotation.SuppressLint
 import android.media.AudioManager
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.setValue
@@ -267,6 +266,11 @@ class ChannelViewModel @Inject constructor(
         }
     }
 
+    /** Called as soon as the player screen starts closing. */
+    fun stopPlayback() {
+        playerManager.stopPlayback()
+    }
+
     fun pauseOrContinue(isContinued: Boolean) {
         playerManager.pauseOrContinue(isContinued)
     }
@@ -290,8 +294,7 @@ class ChannelViewModel @Inject constructor(
     fun onRemindProgramme(programme: Programme) {
         ProgrammeReminder(
             workManager = workManager,
-            programmeId = programme.id,
-            programmeStart = programme.start
+            programme = programme
         )
     }
 
@@ -302,7 +305,7 @@ class ChannelViewModel @Inject constructor(
                 .getWorkInfos(WorkQuery.fromStates(WorkInfo.State.ENQUEUED))
                 .get()
                 .filter { ProgrammeReminder.TAG in it.tags }
-                .filter { info -> ProgrammeReminder.readProgrammeId(info.tags) == programme.id }
+                .filter { info -> ProgrammeReminder.readProgrammeId(info.tags) == ProgrammeReminder.keyOf(programme) }
             infos.forEach {
                 workManager.cancelWorkById(it.id)
             }
@@ -366,9 +369,13 @@ class ChannelViewModel @Inject constructor(
         playerManager.updateSpeed(race)
     }
 
-    fun recordVideo(uri: Uri) {
-        viewModelScope.launch {
-            playerManager.recordVideo(uri)
-        }
+    val isRecording: StateFlow<Boolean> = playerManager.isRecording
+
+    fun startRecording() {
+        playerManager.startRecording()
+    }
+
+    fun stopRecording() {
+        playerManager.stopRecording()
     }
 }

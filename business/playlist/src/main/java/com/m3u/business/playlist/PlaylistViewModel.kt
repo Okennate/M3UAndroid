@@ -1,8 +1,6 @@
 package com.m3u.business.playlist
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -21,10 +19,11 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import com.m3u.business.playlist.PlaylistMessage.ChannelCoverSaved
-import com.m3u.core.foundation.Contracts
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.Settings
 import com.m3u.core.foundation.architecture.preferences.flowOf
+import com.m3u.core.foundation.util.context.channelShortcutIntent
+import com.m3u.core.foundation.util.context.toShortcutIcon
 import com.m3u.core.foundation.util.coroutine.flatmapCombined
 import com.m3u.core.foundation.wrapper.Event
 import com.m3u.core.foundation.wrapper.Resource
@@ -48,6 +47,7 @@ import com.m3u.data.service.PlayerManager
 import com.m3u.data.worker.SubscriptionWorker
 import com.m3u.data.worker.playlistWorkTag
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -210,26 +210,33 @@ class PlaylistViewModel @Inject constructor(
         val shortcutId = "channel_$id"
         viewModelScope.launch {
             val channel = channelRepository.get(id) ?: return@launch
-            val bitmap = channel.cover?.let { mediaRepository.loadDrawable(it)?.toBitmap() }
-            val shortcutInfo = ShortcutInfoCompat.Builder(context, shortcutId)
-                .setShortLabel(channel.title)
-                .setLongLabel(channel.url)
-                .setIcon(
-                    bitmap
-                        ?.let { IconCompat.createWithBitmap(it) }
-                        ?: IconCompat.createWithResource(context, R.drawable.round_play_arrow_24)
-                )
-                .setIntent(
-                    Intent(Intent.ACTION_VIEW).apply {
-                        component = ComponentName.createRelative(
-                            context,
-                            Contracts.PLAYER_ACTIVITY
-                        )
-                        putExtra(Contracts.PLAYER_SHORTCUT_CHANNEL_ID, channel.id)
-                    }
-                )
-                .build()
-            ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
+            try {
+                val bitmap = channel.cover?.let { mediaRepository.loadDrawable(it)?.toBitmap() }
+                val shortcutInfo = ShortcutInfoCompat.Builder(context, shortcutId)
+                    .setShortLabel(channel.title)
+                    // the url may contain credentials, never show it in the launcher
+                    .setLongLabel(channel.title)
+                    .setIcon(
+                        bitmap?.toShortcutIcon()
+                            ?: IconCompat.createWithResource(context, R.drawable.round_play_arrow_24)
+                    )
+                    .setIntent(channelShortcutIntent(context, channel.id))
+                    .build()
+                // Publish first, then ask the launcher to pin it: pinning an already published
+                // shortcut is what launchers handle most reliably. The published copy is removed
+                // again the next time the app starts (see M3UApplication), so it does not stay
+                // in the long-press menu of the app icon.
+                ShortcutManagerCompat.pushDynamicShortcut(context, shortcutInfo)
+                if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+                    val requested =
+                        ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
+                    if (!requested) timber.w("Launcher refused the pin request for channel $id")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                timber.e(e, "Failed to create shortcut for channel $id")
+            }
         }
     }
 

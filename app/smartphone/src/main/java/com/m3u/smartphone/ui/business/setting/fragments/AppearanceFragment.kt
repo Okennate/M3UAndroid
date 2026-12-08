@@ -242,13 +242,15 @@ internal fun AppearanceFragment(
                     ClipMode.ADAPTIVE -> stringResource(string.feat_setting_clip_mode_adaptive)
                     ClipMode.CLIP -> stringResource(string.feat_setting_clip_mode_clip)
                     ClipMode.STRETCHED -> stringResource(string.feat_setting_clip_mode_stretched)
+                    ClipMode.AUTO -> "Auto"
                     else -> ""
                 }.title(),
                 onClick = {
                     clipMode = when (clipMode) {
                         ClipMode.ADAPTIVE -> ClipMode.CLIP
                         ClipMode.CLIP -> ClipMode.STRETCHED
-                        ClipMode.STRETCHED -> ClipMode.ADAPTIVE
+                        ClipMode.STRETCHED -> ClipMode.AUTO
+                        ClipMode.AUTO -> ClipMode.ADAPTIVE
                         else -> ClipMode.ADAPTIVE
                     }
                 }

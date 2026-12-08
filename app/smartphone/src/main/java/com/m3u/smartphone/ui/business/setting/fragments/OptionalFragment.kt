@@ -9,7 +9,12 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.Details
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material.icons.rounded.Loop
 import androidx.compose.material.icons.rounded.PictureInPicture
@@ -28,11 +33,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.m3u.core.foundation.architecture.preferences.BufferSize
 import com.m3u.core.foundation.architecture.preferences.ConnectTimeout
+import com.m3u.core.foundation.architecture.preferences.LiveDelay
+import com.m3u.core.foundation.architecture.preferences.NetworkTimeout
 import com.m3u.core.foundation.architecture.preferences.PlaylistStrategy
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.ReconnectMode
+import com.m3u.core.foundation.architecture.preferences.RetryCount
 import com.m3u.core.foundation.architecture.preferences.UnseensMilliseconds
+import com.m3u.core.foundation.architecture.preferences.VideoQuality
 import com.m3u.core.foundation.architecture.preferences.mutablePreferenceOf
 import com.m3u.core.foundation.util.basic.title
 import com.m3u.i18n.R.string
@@ -66,13 +76,75 @@ internal fun OptionalFragment(
             )
         }
         item {
-            var fullInfoPlayer by mutablePreferenceOf(PreferencesKeys.FULL_INFO_PLAYER)
+            var videoQuality by mutablePreferenceOf(PreferencesKeys.VIDEO_QUALITY)
+            TextPreference(
+                title = stringResource(string.feat_setting_video_quality).title(),
+                icon = Icons.Rounded.HighQuality,
+                trailing = when (videoQuality) {
+                    VideoQuality.AUTO -> stringResource(string.feat_setting_video_quality_auto)
+                    VideoQuality.LOWEST -> stringResource(string.feat_setting_video_quality_lowest)
+                    else -> "${videoQuality}p"
+                },
+                onClick = { videoQuality = VideoQuality.next(videoQuality) }
+            )
+        }
+        item {
+            var bufferSize by mutablePreferenceOf(PreferencesKeys.BUFFER_SIZE)
+            TextPreference(
+                title = stringResource(string.feat_setting_buffer_size).title(),
+                icon = Icons.Rounded.Storage,
+                trailing = stringResource(
+                    when (bufferSize) {
+                        BufferSize.MEDIUM -> string.feat_setting_buffer_size_medium
+                        BufferSize.LARGE -> string.feat_setting_buffer_size_large
+                        BufferSize.MAX -> string.feat_setting_buffer_size_max
+                        else -> string.feat_setting_buffer_size_normal
+                    }
+                ),
+                onClick = { bufferSize = BufferSize.next(bufferSize) }
+            )
+        }
+        item {
+            var networkTimeout by mutablePreferenceOf(PreferencesKeys.NETWORK_TIMEOUT)
+            TextPreference(
+                title = stringResource(string.feat_setting_network_timeout).title(),
+                icon = Icons.Rounded.HourglassTop,
+                trailing = stringResource(
+                    when (networkTimeout) {
+                        NetworkTimeout.LONG -> string.feat_setting_network_timeout_long
+                        NetworkTimeout.LONGER -> string.feat_setting_network_timeout_longer
+                        else -> string.feat_setting_network_timeout_default
+                    }
+                ),
+                onClick = { networkTimeout = NetworkTimeout.next(networkTimeout) }
+            )
+        }
+        item {
+            var retryCount by mutablePreferenceOf(PreferencesKeys.RETRY_COUNT)
+            TextPreference(
+                title = stringResource(string.feat_setting_retry_count).title(),
+                icon = Icons.Rounded.Replay,
+                trailing = retryCount.toString(),
+                onClick = { retryCount = RetryCount.next(retryCount) }
+            )
+        }
+        item {
+            var liveDelay by mutablePreferenceOf(PreferencesKeys.LIVE_DELAY)
+            TextPreference(
+                title = stringResource(string.feat_setting_live_delay).title(),
+                icon = Icons.Rounded.Schedule,
+                trailing = "${liveDelay}s",
+                onClick = { liveDelay = LiveDelay.next(liveDelay) }
+            )
+        }
+        item {
+            var smooth by mutablePreferenceOf(PreferencesKeys.SMOOTH_QUALITY_SWITCHING)
             SwitchSharedPreference(
-                title = string.feat_setting_full_info_player,
-                content = string.feat_setting_full_info_player_description,
-                icon = Icons.Rounded.Details,
-                checked = fullInfoPlayer,
-                onChanged = { fullInfoPlayer = !fullInfoPlayer }
+                title = string.feat_setting_smooth_quality_switching,
+                content = string.feat_setting_smooth_quality_switching_description,
+                icon = Icons.Rounded.SignalCellularAlt,
+                checked = smooth,
+                onChanged = { smooth = !smooth }
             )
         }
         item {

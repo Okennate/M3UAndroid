@@ -3,11 +3,11 @@ package com.m3u.smartphone.ui.business.channel
 import android.Manifest
 import android.content.Intent
 import android.graphics.Rect
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +47,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.google.accompanist.permissions.rememberPermissionState
 import com.m3u.business.channel.ChannelViewModel
 import com.m3u.business.channel.PlayerState
+import com.m3u.core.foundation.architecture.preferences.ClipMode
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.preferenceOf
 import com.m3u.core.foundation.util.basic.isNotEmpty
@@ -59,6 +61,7 @@ import com.m3u.smartphone.ui.business.channel.components.FormatsBottomSheet
 import com.m3u.smartphone.ui.business.channel.components.Paddings
 import com.m3u.smartphone.ui.business.channel.components.MaskGestureValuePanel
 import com.m3u.smartphone.ui.business.channel.components.PlayerPanel
+import com.m3u.smartphone.ui.business.channel.components.rememberVideoQualityLabel
 import com.m3u.smartphone.ui.business.channel.components.VerticalGestureArea
 import com.m3u.smartphone.ui.common.helper.LocalHelper
 import com.m3u.smartphone.ui.common.helper.OnPipModeChanged
@@ -77,6 +80,9 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlin.time.Duration.Companion.seconds
+
+/** How long the player controls stay visible after a stream starts playing. */
+private val STREAM_START_UI_HOLD = 3.seconds
 
 @Composable
 fun ChannelRoute(
@@ -97,6 +103,8 @@ fun ChannelRoute(
         rememberPermissionState(Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
 
     val playerState: PlayerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val isRecording by viewModel.isRecording.collectAsStateWithLifecycle()
+    val qualityLabel = rememberVideoQualityLabel(playerState.player)
     val channel by viewModel.channel.collectAsStateWithLifecycle()
     val adjacentChannels by viewModel.adjacentChannels.collectAsStateWithLifecycle()
     val playlist by viewModel.playlist.collectAsStateWithLifecycle()
@@ -106,6 +114,8 @@ fun ChannelRoute(
 
     val tracks by viewModel.tracks.collectAsStateWithLifecycle(emptyMap())
     val selectedFormats by viewModel.currentTracks.collectAsStateWithLifecycle(emptyMap())
+    val textTracks = tracks[C.TRACK_TYPE_TEXT].orEmpty()
+    val subtitlesOn = selectedFormats[C.TRACK_TYPE_TEXT] != null
 
     val volume by viewModel.volume.collectAsStateWithLifecycle()
     val isSeriesPlaylist by viewModel.isSeriesPlaylist.collectAsStateWithLifecycle(false)
@@ -135,19 +145,13 @@ fun ChannelRoute(
 
     val useVertical = PullPanelLayoutDefaults.UseVertical
 
-    val maskState = rememberMaskState()
+    val maskState = rememberMaskState(minDuration = 3)
     val hasPlaybackStarted = remember { mutableStateOf(false) }
     val loadingMaskLock = remember { Any() }
     val pullPanelLayoutState = rememberPullPanelLayoutState()
 
     val isPanelExpanded = pullPanelLayoutState.isExpanded
-    val fraction = pullPanelLayoutState.fraction
-
-    val createRecordFileLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
-            uri ?: return@rememberLauncherForActivityResult
-            viewModel.recordVideo(uri)
-        }
+    val fraction by animateFloatAsState(pullPanelLayoutState.fraction)
 
     LifecycleResumeEffect(Unit) {
         with(helper) {
@@ -220,13 +224,14 @@ fun ChannelRoute(
         val interceptor: MaskInterceptor? = if (isPipMode) { _ -> false } else null
         maskState.intercept(interceptor)
     }
-    // Keep controls locked visible until playback starts for the first time.
-    // After that, preserve the normal hide/show behaviour.
+    // Keep controls visible until playback starts. Once the stream plays they stay for
+    // STREAM_START_UI_HOLD more before auto-hiding (instead of vanishing the moment it starts).
+    // Touch behaviour is unchanged: a tap still toggles them and a drag still hides them.
     LaunchedEffect(playerState.isPlaying, isPipMode) {
         if (playerState.isPlaying) {
             hasPlaybackStarted.value = true
             maskState.unlock(loadingMaskLock)
-            maskState.sleep()
+            if (isPipMode) maskState.sleep() else maskState.wake(STREAM_START_UI_HOLD)
         } else if (!hasPlaybackStarted.value) {
             maskState.lock(loadingMaskLock)
             if (!isPipMode) {
@@ -269,12 +274,15 @@ fun ChannelRoute(
 
     PullPanelLayout(
         state = pullPanelLayoutState,
+        animatedFraction = fraction,
+        panelSpacing = 0.dp,
         enabled = isPanelEnabled,
         aspectRatio = aspectRatio,
         useVertical = useVertical,
         panel = {
             PlayerPanel(
                 title = channel?.title.orEmpty(),
+                qualityLabel = qualityLabel,
                 playlistTitle = playlist?.title.orEmpty(),
                 channelId = channel?.id ?: -1,
                 isPanelExpanded = isPanelExpanded,
@@ -320,6 +328,23 @@ fun ChannelRoute(
                 channel = channel,
                 supportsDirectSharing = supportsDirectSharing,
                 hasTrack = tracks.isNotEmpty(),
+                hasSubtitles = textTracks.isNotEmpty(),
+                subtitlesOn = subtitlesOn,
+                onToggleSubtitles = {
+                    if (subtitlesOn) {
+                        viewModel.clearTrack(C.TRACK_TYPE_TEXT)
+                    } else {
+                        textTracks.firstOrNull()?.let(viewModel::chooseTrack)
+                    }
+                },
+                isRecording = isRecording,
+                onRecord = {
+                    if (isRecording) {
+                        viewModel.stopRecording()
+                    } else {
+                        viewModel.startRecording()
+                    }
+                },
                 isPanelExpanded = isPanelExpanded,
                 brightness = brightness,
                 onBrightness = { brightness = it },
@@ -393,6 +418,11 @@ private fun ChannelPlayer(
     adjacentChannels: AdjacentChannels?,
     isSeriesPlaylist: Boolean,
     hasTrack: Boolean,
+    hasSubtitles: Boolean,
+    subtitlesOn: Boolean,
+    onToggleSubtitles: () -> Unit,
+    isRecording: Boolean,
+    onRecord: () -> Unit,
     isPanelExpanded: Boolean,
     brightness: Float,
     volume: Float,
@@ -437,14 +467,21 @@ private fun ChannelPlayer(
         }
     }
     Box(modifier) {
+        // Use the full landscape area; Auto selects Adaptive in portrait and Stretched in landscape.
+        val fillScreen = !useVertical && !isPanelExpanded
+        val effectiveClipMode = if (clipMode == ClipMode.AUTO) {
+            if (useVertical) ClipMode.ADAPTIVE else ClipMode.STRETCHED
+        } else {
+            clipMode
+        }
         val state = rememberPlayerState(
             player = playerState.player,
-            clipMode = clipMode
+            clipMode = effectiveClipMode
         )
         Player(
             state = state,
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (fillScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .align { size: IntSize, space: IntSize, _ ->
                     onAlignment(size, space)
                 }
@@ -496,6 +533,11 @@ private fun ChannelPlayer(
             supportsDirectSharing = supportsDirectSharing,
             useVertical = useVertical,
             hasTrack = hasTrack,
+            hasSubtitles = hasSubtitles,
+            subtitlesOn = subtitlesOn,
+            onToggleSubtitles = onToggleSubtitles,
+            isRecording = isRecording,
+            onRecord = onRecord,
             cwPosition = cwPosition,
             onResetPlayback = onResetPlayback,
             isPanelExpanded = isPanelExpanded,

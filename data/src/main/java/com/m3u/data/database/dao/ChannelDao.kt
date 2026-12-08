@@ -276,7 +276,8 @@ interface ChannelDao {
             stream.favourite AS favourite,
             stream.hidden AS hidden,
             stream.seen AS seen,
-            stream.relation_id AS relation_id
+            stream.relation_id AS relation_id,
+            stream.play_count AS play_count
         FROM streams AS stream
         LEFT JOIN channel_metadata_bases AS base
             ON base.playlist_url = stream.playlist_url
@@ -401,6 +402,9 @@ interface ChannelDao {
     @Query("UPDATE streams SET seen = :target WHERE id = :id")
     suspend fun updateSeen(id: Int, target: Long)
 
+    @Query("UPDATE streams SET play_count = play_count + 1 WHERE id = :id")
+    suspend fun incrementPlayCount(id: Int)
+
     @Query(
         """
             WITH TargetChannel AS (
@@ -472,6 +476,16 @@ interface ChannelDao {
         """
     )
     fun pagingAllFavoriteRecently(): PagingSource<Int, Channel>
+
+    // most played first; channels with the same play count (including never played) stay A-Z.
+    @Query(
+        """
+            SELECT * FROM streams WHERE 1
+            AND favourite = 1
+            ORDER BY play_count DESC, title ASC
+        """
+    )
+    fun pagingAllFavoriteMostPlayed(): PagingSource<Int, Channel>
     @Query(
         """
             SELECT * FROM streams WHERE 1

@@ -37,7 +37,7 @@ fun MaskState.toggle() {
     if (!visible) wake() else sleep()
 }
 
-private class MaskStateCoroutineImpl(
+internal class MaskStateCoroutineImpl(
     @IntRange(from = 1) private val minDuration: Long = MaskDefaults.MIN_DURATION_SECOND,
     coroutineScope: CoroutineScope
 ) : MaskState, CoroutineScope by coroutineScope {
@@ -45,7 +45,8 @@ private class MaskStateCoroutineImpl(
     private var lastTime: Long by mutableLongStateOf(0L)
     private var explicitlySleeping by mutableStateOf(true)
     private var keys by mutableStateOf<Set<Any>>(emptySet())
-    override val locked: Boolean = keys.isNotEmpty()
+    // Must be a getter: a plain initializer would be evaluated once, while [keys] is still empty.
+    override val locked: Boolean get() = keys.isNotEmpty()
 
     override val visible: Boolean by derivedStateOf {
         val before = locked || (!explicitlySleeping && currentTime - lastTime <= minDuration)
@@ -73,12 +74,10 @@ private class MaskStateCoroutineImpl(
     override fun sleep() {
         explicitlySleeping = true
         lastTime = 0
-        val iterator = unlockedJobs.iterator()
-        while (iterator.hasNext()) {
-            val entity = iterator.next()
-            unlockImpl(entity.key)
-            entity.value.cancel()
-        }
+        // An explicit "hide" (tap, drag, opening a sheet...) always wins over locks.
+        unlockedJobs.values.forEach(Job::cancel)
+        unlockedJobs.clear()
+        keys = emptySet()
     }
 
     override fun lock(key: Any) {
@@ -90,26 +89,23 @@ private class MaskStateCoroutineImpl(
     private var unlockedJobs = mutableMapOf<Any, Job>()
 
     override fun unlock(key: Any, delay: Duration) {
+        unlockedJobs.remove(key)?.cancel()
+        if (delay <= Duration.ZERO) {
+            // Release right away. Launching a job and storing it afterwards races with
+            // dispatchers that run the job eagerly (the lock would never be released).
+            unlockImpl(key)
+            return
+        }
         unlockedJobs[key] = launch {
             delay(delay)
             ensureActive()
-            if (key in unlockedJobs) {
-                unlockImpl(key)
-            }
+            unlockImpl(key)
             unlockedJobs.remove(key)
         }
     }
 
     override fun unlockAll(delay: Duration) {
-        keys.map { key ->
-            unlockedJobs[key] = launch {
-                delay(delay)
-                if (key in unlockedJobs) {
-                    unlockImpl(key)
-                }
-                unlockedJobs.remove(key)
-            }
-        }
+        keys.toList().forEach { unlock(it, delay) }
     }
 
     private fun unlockImpl(key: Any) {

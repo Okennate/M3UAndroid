@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import com.m3u.core.foundation.components.CircularProgressIndicator
 import com.m3u.smartphone.ui.material.ktx.plus
 import com.m3u.smartphone.ui.material.model.LocalSpacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -48,7 +50,8 @@ internal fun ChannelGallery(
     reloadThumbnail: suspend (channelUrl: String) -> Uri?,
     syncThumbnail: suspend (channelUrl: String) -> Uri?,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    plainList: Boolean = false,
 ) {
     val spacing = LocalSpacing.current
 
@@ -98,19 +101,23 @@ internal fun ChannelGallery(
                     } else {
                         val loadedUrl: Any? by produceState<Any?>(
                             initialValue = channel.cover,
-                            key1 = channel,
+                            // Keyed on what matters: keying on the whole channel restarted this
+                            // (and the stream capture) whenever any field, e.g. "seen", changed.
+                            channel.url,
+                            channel.cover,
                         ) {
                             val default = channel.cover
-                            delay(1200.milliseconds)
+                            // Never start thumbnail work while the list is moving, then let it
+                            // settle briefly; items that scroll away are cancelled before any
+                            // network or decoding has begun.
+                            snapshotFlow { state.isScrollInProgress }.first { scrolling -> !scrolling }
+                            delay(THUMBNAIL_SETTLE_DELAY)
                             val channelUrl = channel.url
-                            val reloaded = currentReloadThumbnail(channelUrl)
-                            if (reloaded == null) {
-                                value = currentSyncThumbnail(channelUrl) ?: default
-                            } else {
-                                value = reloaded
-                                delay(2400.milliseconds)
-                                value = currentSyncThumbnail(channelUrl) ?: default
-                            }
+                            val saved = currentReloadThumbnail(channelUrl)
+                            if (saved != null) value = saved
+                            // syncThumbnail reuses a fresh thumbnail, so this only hits the
+                            // stream for channels that have none yet or whose one is stale.
+                            value = currentSyncThumbnail(channelUrl) ?: saved ?: default
                         }
                         loadedUrl
                     }
@@ -123,6 +130,7 @@ internal fun ChannelGallery(
                         isVodOrSeriesPlaylist = isVodOrSeriesPlaylist,
                         onClick = { onClick(channel) },
                         onLongClick = { onLongClick(channel) },
+                        plainList = plainList,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
@@ -139,3 +147,5 @@ internal fun ChannelGallery(
         }
     }
 }
+
+private val THUMBNAIL_SETTLE_DELAY = 500.milliseconds

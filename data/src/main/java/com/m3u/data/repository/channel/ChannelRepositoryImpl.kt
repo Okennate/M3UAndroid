@@ -46,6 +46,8 @@ internal class ChannelRepositoryImpl @Inject constructor(
         Sort.DESC -> channelDao.pagingAllByPlaylistUrlDesc(url, category, query)
         Sort.RECENTLY -> channelDao.pagingAllByPlaylistUrlRecently(url, category, query)
         Sort.MIXED -> channelDao.pagingAllByPlaylistUrlMixed(url, query)
+        // only offered for favourites; fall back to A-Z elsewhere.
+        Sort.MOST_PLAYED -> channelDao.pagingAllByPlaylistUrlAsc(url, category, query)
     }
 
     override suspend fun get(id: Int): Channel? = channelDao.get(id)
@@ -87,6 +89,7 @@ internal class ChannelRepositoryImpl @Inject constructor(
             val currentVersion = resolveCurrentVersion(selected) ?: return@withExclusive
             val current = kotlin.time.Clock.System.now().toEpochMilliseconds()
             channelDao.updateSeen(currentVersion.id, current)
+            channelDao.incrementPlayCount(currentVersion.id)
         }
     }
 
@@ -143,6 +146,7 @@ internal class ChannelRepositoryImpl @Inject constructor(
             Sort.ASC -> channelDao.pagingAllFavoriteAsc()
             Sort.DESC -> channelDao.pagingAllFavoriteDesc()
             Sort.RECENTLY -> channelDao.pagingAllFavoriteRecently()
+            Sort.MOST_PLAYED -> channelDao.pagingAllFavoriteMostPlayed()
             else -> channelDao.pagingAllFavorite()
         }
     }

@@ -12,5 +12,6 @@ annotation class ClipMode {
         const val ADAPTIVE = 0
         const val CLIP = 1
         const val STRETCHED = 2
+        const val AUTO = 3
     }
 }

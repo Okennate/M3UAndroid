@@ -18,6 +18,7 @@ android {
 dependencies {
     implementation(project(":core:foundation"))
     implementation(project(":data"))
+    implementation(project(":business:foryou"))
 
     implementation(libs.androidx.core.ktx)
 

@@ -10,5 +10,6 @@ enum class Sort(@StringRes val resId: Int) {
     ASC(string.ui_sort_asc),
     DESC(string.ui_sort_desc),
     RECENTLY(string.ui_sort_recently),
-    MIXED(string.ui_sort_mixed)
+    MIXED(string.ui_sort_mixed),
+    MOST_PLAYED(string.ui_sort_most_played)
 }

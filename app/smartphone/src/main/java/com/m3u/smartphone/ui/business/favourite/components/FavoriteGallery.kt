@@ -6,15 +6,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
+import com.m3u.business.foryou.Recommend
+import com.m3u.smartphone.ui.business.foryou.components.recommend.RecommendItem
 import com.m3u.core.foundation.components.CircularProgressIndicator
 import com.m3u.data.database.model.Channel
 import com.m3u.smartphone.ui.material.ktx.plus
@@ -25,6 +29,8 @@ internal fun FavoriteGallery(
     contentPadding: PaddingValues,
     channels: LazyPagingItems<Channel>,
     zapping: Channel?,
+    continueWatching: Recommend.CwSpec?,
+    onClickContinueWatching: () -> Unit,
     recently: Boolean,
     rowCount: Int,
     onClick: (Channel) -> Unit,
@@ -51,6 +57,18 @@ internal fun FavoriteGallery(
                 .fillMaxHeight()
                 .weight(1f),
         ) {
+            if (continueWatching != null) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    RecommendItem(
+                        spec = continueWatching,
+                        pageOffset = 0f,
+                        onClick = onClickContinueWatching,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(128.dp)
+                    )
+                }
+            }
             items(
                 count = channels.itemCount,
                 key = channels.itemKey { it.id }

@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import coil.size.Size
 import com.m3u.core.foundation.architecture.preferences.PreferencesKeys
 import com.m3u.core.foundation.architecture.preferences.preferenceOf
 import com.m3u.core.foundation.components.CircularProgressIndicator
@@ -72,7 +71,8 @@ internal fun ChannelItem(
     onLongClick: () -> Unit,
     programme: Programme?,
     modifier: Modifier = Modifier,
-    isVodOrSeriesPlaylist: Boolean = true
+    isVodOrSeriesPlaylist: Boolean = true,
+    plainList: Boolean = false,
 ) {
     val context = LocalContext.current
     val spacing = LocalSpacing.current
@@ -103,9 +103,11 @@ internal fun ChannelItem(
 
     OutlinedCard(
         modifier = Modifier.semantics(mergeDescendants = true) { },
-        border = CardDefaults.outlinedCardBorder(zapping),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
-        shape = AbsoluteSmoothCornerShape(spacing.medium, 65)
+        border = if (plainList) androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent) else CardDefaults.outlinedCardBorder(zapping),
+        colors = CardDefaults.cardColors(
+            containerColor = if (plainList) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        shape = if (plainList) androidx.compose.ui.graphics.RectangleShape else AbsoluteSmoothCornerShape(spacing.medium, 65)
     ) {
         when {
             !noPictureMode && isVodOrSeriesPlaylist -> {
@@ -119,9 +121,10 @@ internal fun ChannelItem(
                 ) {
                     SubcomposeAsyncImage(
                         model = remember(cover) {
+                            // No explicit size: Coil sizes the decode to the card (width from the
+                            // layout) instead of loading every poster at its full resolution.
                             ImageRequest.Builder(context)
                                 .data(cover)
-                                .size(Size.ORIGINAL)
                                 .build()
                         },
                         contentDescription = channel.title,

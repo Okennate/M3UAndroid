@@ -138,7 +138,9 @@ class AppViewModel @Inject constructor(
                 SubscriptionWorker.epg(
                     workManager = workManager,
                     playlistUrl = playlist.url,
-                    ignoreCache = true
+                    // Respect the 6h EPG cache on app start; a forced refresh re-downloads and
+                    // re-imports every feed on every launch. Manual sync still ignores the cache.
+                    ignoreCache = false
                 )
             }
         }

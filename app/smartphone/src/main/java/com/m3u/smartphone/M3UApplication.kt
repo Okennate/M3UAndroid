@@ -2,6 +2,7 @@ package com.m3u.smartphone
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -20,6 +21,7 @@ import org.acra.ktx.initAcra
 import timber.log.Timber
 import timber.log.Timber.DebugTree
 import javax.inject.Inject
+import kotlin.concurrent.thread
 
 @HiltAndroidApp
 class M3UApplication : Application(), Configuration.Provider {
@@ -45,6 +47,20 @@ class M3UApplication : Application(), Configuration.Provider {
         )
         ExtensionPluginBootstrapWorker.enqueue(workManager)
         startupTasks.forEach { task -> task.enqueue(workManager) }
+        clearLeftoverDynamicShortcuts()
+    }
+
+    // Creating a channel shortcut publishes it (long-press menu of the app icon) and pins it to
+    // the home screen. By the next start the pin dialog is long finished, so the published copy
+    // can go; pinned (home screen) shortcuts are not affected.
+    private fun clearLeftoverDynamicShortcuts() {
+        thread(name = "clear-dynamic-shortcuts") {
+            runCatching {
+                if (ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
+                    ShortcutManagerCompat.removeAllDynamicShortcuts(this)
+                }
+            }.onFailure { Timber.w(it, "Failed to clear dynamic shortcuts") }
+        }
     }
 
     override fun attachBaseContext(base: Context?) {

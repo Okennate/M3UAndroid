@@ -63,7 +63,11 @@ data class Channel(
      * if it is xtream vod, it may be streamId.
      * if it is xtream series, it may be seriesId.
      */
-    val relationId: String? = null
+    val relationId: String? = null,
+    // how many times this channel has been started; used by the favourite "Most played" sort.
+    @ColumnInfo(name = "play_count", defaultValue = "0")
+    @Exclude
+    val playCount: Int = 0
 ) {
     companion object {
         const val URL_DYNAMIC = "dynamic"

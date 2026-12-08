@@ -28,6 +28,7 @@ interface ProgrammeRepository {
     ): Flow<Int>
 
     suspend fun getById(id: Int): Programme?
+    suspend fun getByKey(epgUrl: String, channelId: String, start: Long): Programme?
     suspend fun getProgrammeCurrently(channelId: Int): Programme?
     suspend fun getProgrammesCurrently(playlistUrl: String): Map<String, Programme>
 }

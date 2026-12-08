@@ -135,7 +135,7 @@ internal fun PlaylistRoute(
     val isSeriesPlaylist by remember { derivedStateOf { playlist?.isSeries ?: false } }
     val isVodPlaylist by remember { derivedStateOf { playlist?.isVod ?: false } }
 
-    val sorts = Sort.entries
+    val sorts = Sort.entries.filter { it != Sort.MOST_PLAYED }
     val sort by viewModel.sort.collectAsStateWithLifecycle()
 
     val query by viewModel.query.collectAsStateWithLifecycle()

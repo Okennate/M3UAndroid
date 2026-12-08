@@ -16,19 +16,22 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.m3u.core.foundation.ui.thenIf
 import kotlin.math.roundToInt
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun PullPanelLayout(
     panel: @Composable () -> Unit,
     content: @Composable () -> Unit,
+    animatedFraction: Float,
     modifier: Modifier = Modifier,
     state: PullPanelLayoutState = rememberPullPanelLayoutState(),
     enabled: Boolean = true,
     useVertical: Boolean = PullPanelLayoutDefaults.UseVertical,
     aspectRatio: Float = PullPanelLayoutDefaults.getAspectRatio(useVertical),
+    panelSpacing: Dp = 0.dp,
 ) {
     val impl = state as PullPanelLayoutStateImpl
-    val fraction by animateFloatAsState(impl.fraction)
     Layout(
         content = {
             Box { content() }
@@ -57,18 +60,19 @@ fun PullPanelLayout(
         val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         val contentDistance = if (useVertical) maxHeight - maxWidth / aspectRatio
         else maxWidth - maxHeight * aspectRatio
+        val panelGap = if (useVertical) (panelSpacing.roundToPx() * (1f - animatedFraction)).roundToInt() else 0
         val contentPlaceable = measurables[0].measure(
-            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * fraction).roundToInt())
-            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * fraction).roundToInt())
+            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - (contentDistance * animatedFraction).roundToInt() - panelGap)
+            else looseConstraints.copy(maxWidth = maxWidth - (contentDistance * animatedFraction).roundToInt())
         )
         val panelPlaceable = measurables[1].measure(
-            if (useVertical) looseConstraints.copy(maxHeight = maxHeight - contentPlaceable.height)
+            if (useVertical) looseConstraints.copy(maxHeight = (maxHeight - contentPlaceable.height - panelGap).coerceAtLeast(0))
             else looseConstraints.copy(maxWidth = maxWidth - contentPlaceable.width)
         )
         layout(maxWidth, maxHeight) {
             if (useVertical) {
                 contentPlaceable.placeRelative(0, 0)
-                panelPlaceable.placeRelative(0, contentPlaceable.height)
+                panelPlaceable.placeRelative(0, contentPlaceable.height + panelGap)
             } else {
                 contentPlaceable.placeRelative(0, 0)
                 panelPlaceable.placeRelative(contentPlaceable.width, 0)

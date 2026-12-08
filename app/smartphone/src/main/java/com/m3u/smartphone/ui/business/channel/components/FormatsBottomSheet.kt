@@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,7 +66,9 @@ internal fun FormatsBottomSheet(
         ModalBottomSheet(
             sheetState = state,
             onDismissRequest = onDismiss,
-            modifier = modifier,
+            scrimColor = Color.Transparent,
+            sheetMaxWidth = 360.dp,
+            modifier = modifier.offset(y = 10.dp),
 //            windowInsets = WindowInsets(0)
         ) {
             LaunchedEffect(Unit) {
@@ -90,7 +94,7 @@ internal fun FormatsBottomSheet(
                 state = pagerState,
                 userScrollEnabled = false,
                 verticalAlignment = Alignment.Top,
-                modifier = Modifier.height(240.dp)
+                modifier = Modifier.height(150.dp)
             ) { page ->
                 val type = typesIndexed[page]
                 val currentTracks = tracksIndexed[page]
