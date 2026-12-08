@@ -633,8 +633,7 @@ index 8af5bef..04b90b4 100644
      val loadingMaskLock = remember { Any() }
      val pullPanelLayoutState = rememberPullPanelLayoutState()
  
-@@ -141,13 +151,7 @@ fun ChannelRoute(
-     val pullPanelLayoutState = rememberPullPanelLayoutState()
+@@ -142,12 +152,6 @@ fun ChannelRoute(
  
      val isPanelExpanded = pullPanelLayoutState.isExpanded
 -    val fraction = pullPanelLayoutState.fraction
