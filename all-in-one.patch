@@ -624,7 +624,7 @@ index 8af5bef..04b90b4 100644
  
      val volume by viewModel.volume.collectAsStateWithLifecycle()
      val isSeriesPlaylist by viewModel.isSeriesPlaylist.collectAsStateWithLifecycle(false)
-@@ -135,7 +135,7 @@ fun ChannelRoute(
+@@ -136,6 +146,6 @@ fun ChannelRoute(
      val useVertical = PullPanelLayoutDefaults.UseVertical
  
 -    val maskState = rememberMaskState()
@@ -632,7 +632,6 @@ index 8af5bef..04b90b4 100644
      val hasPlaybackStarted = remember { mutableStateOf(false) }
      val loadingMaskLock = remember { Any() }
      val pullPanelLayoutState = rememberPullPanelLayoutState()
- 
 @@ -142,12 +152,6 @@ fun ChannelRoute(
  
      val isPanelExpanded = pullPanelLayoutState.isExpanded
