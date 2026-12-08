@@ -1,5 +1,5 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt b/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
-index 2921432e..50b2bdc5 100644
+index 2921432..50b2bdc 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/M3UApplication.kt
 @@ -2,6 +2,7 @@ package com.m3u.smartphone
@@ -40,7 +40,7 @@ index 2921432e..50b2bdc5 100644
  
      override fun attachBaseContext(base: Context?) {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 75c75dc3..6b0731c6 100644
+index 75c75dc..6b0731c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 @@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
@@ -257,7 +257,7 @@ index 75c75dc3..6b0731c6 100644
  
  @Composable
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
-index 0f4865bc..e006bc4f 100644
+index 0f4865b..e006bc4 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/AppViewModel.kt
 @@ -138,7 +138,9 @@ class AppViewModel @Inject constructor(
@@ -273,7 +273,7 @@ index 0f4865bc..e006bc4f 100644
          }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
 new file mode 100644
-index 00000000..14ed5f2f
+index 0000000..14ed5f2
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/HideOnScrollConnection.kt
 @@ -0,0 +1,69 @@
@@ -347,7 +347,7 @@ index 00000000..14ed5f2f
 +    }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt
-index d49035fb..a445ac4a 100644
+index d49035f..7df9bae 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelMask.kt
 @@ -1,6 +1,7 @@
@@ -452,7 +452,7 @@ index d49035fb..a445ac4a 100644
                  if (hasTrack) {
                      MaskButton(
                          state = maskState,
-@@ -320,6 +338,21 @@ fun ChannelMask(
+@@ -320,6 +338,38 @@ fun ChannelMask(
                      )
                  }
  
@@ -471,9 +471,50 @@ index d49035fb..a445ac4a 100644
 +                    )
 +                }
 +
++                if (playerState.videoSize.isNotEmpty) {
++                    MaskButton(
++                        state = maskState,
++                        icon = Icons.Rounded.PictureInPicture,
++                        onClick = onEnterPipMode,
++                        contentDescription = stringResource(string.feat_channel_tooltip_enter_pip_mode),
++                        wakeWhenClicked = false
++                    )
++                }
++                if (screencast && supportsDirectSharing) {
++                    MaskButton(
++                        state = maskState,
++                        icon = Icons.Rounded.Cast,
++                        onClick = openDlnaDevices,
++                        contentDescription = stringResource(string.feat_channel_tooltip_cast)
++                    )
++                }
                  MaskButton(
                      state = maskState,
                      icon = if (currentIsPanelExpanded) Icons.Rounded.Archive
+@@ -334,23 +384,6 @@ fun ChannelMask(
+                     )
+                 )
+ 
+-                if (screencast && supportsDirectSharing) {
+-                    MaskButton(
+-                        state = maskState,
+-                        icon = Icons.Rounded.Cast,
+-                        onClick = openDlnaDevices,
+-                        contentDescription = stringResource(string.feat_channel_tooltip_cast)
+-                    )
+-                }
+-                if (playerState.videoSize.isNotEmpty) {
+-                    MaskButton(
+-                        state = maskState,
+-                        icon = Icons.Rounded.PictureInPicture,
+-                        onClick = onEnterPipMode,
+-                        contentDescription = stringResource(string.feat_channel_tooltip_enter_pip_mode),
+-                        wakeWhenClicked = false
+-                    )
+-                }
+             },
+             body = {
+                 val centerRole = MaskCenterRole.of(
 @@ -456,14 +489,30 @@ fun ChannelMask(
                              overflow = TextOverflow.Ellipsis,
                              modifier = Modifier.basicMarquee()
@@ -514,7 +555,7 @@ index d49035fb..a445ac4a 100644
                      if (playStateDisplayText.isNotEmpty()
                          || exceptionDisplayText.isNotEmpty()
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-index 8af5befb..a9ac845b 100644
+index 8af5bef..04b90b4 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 @@ -3,11 +3,11 @@ package com.m3u.smartphone.ui.business.channel
@@ -705,7 +746,7 @@ index 8af5befb..a9ac845b 100644
              onResetPlayback = onResetPlayback,
              isPanelExpanded = isPanelExpanded,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/PlayerActivity.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/PlayerActivity.kt
-index 1779679c..a0cdee17 100644
+index 1779679..a0cdee1 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/PlayerActivity.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/PlayerActivity.kt
 @@ -3,6 +3,7 @@ package com.m3u.smartphone.ui.business.channel
@@ -813,7 +854,7 @@ index 1779679c..a0cdee17 100644
      }
  
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
-index 0660a179..6e32d0e1 100644
+index 0660a17..6e32d0e 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/FormatsBottomSheet.kt
 @@ -30,6 +30,8 @@ import androidx.compose.runtime.remember
@@ -846,7 +887,7 @@ index 0660a179..6e32d0e1 100644
                  val type = typesIndexed[page]
                  val currentTracks = tracksIndexed[page]
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
-index 5b8c07ae..4bc735c5 100644
+index 5b8c07a..4bc735c 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/PlayerPanel.kt
 @@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
@@ -1012,7 +1053,7 @@ index 5b8c07ae..4bc735c5 100644
      }
  }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
-index 930b30e7..d9d15779 100644
+index 930b30e..d9d1577 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/ProgrammeGuide.kt
 @@ -66,6 +66,7 @@ import androidx.paging.compose.LazyPagingItems
@@ -1034,7 +1075,7 @@ index 930b30e7..d9d15779 100644
                  } else {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
 new file mode 100644
-index 00000000..5453e150
+index 0000000..5453e15
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/components/VideoQualityLabel.kt
 @@ -0,0 +1,55 @@
@@ -1094,7 +1135,7 @@ index 00000000..5453e150
 +    return label
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt
-index e00e0dc9..61883d00 100644
+index e00e0dc..61883d0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/FavouriteScreen.kt
 @@ -70,6 +70,7 @@ fun FavoriteRoute(
@@ -1131,7 +1172,7 @@ index e00e0dc9..61883d00 100644
          rowCount = actualRowCount,
          onClick = onClickChannel,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/components/FavoriteGallery.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/components/FavoriteGallery.kt
-index de941137..6db2f133 100644
+index de94113..6db2f13 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/components/FavoriteGallery.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/favourite/components/FavoriteGallery.kt
 @@ -6,15 +6,19 @@ import androidx.compose.foundation.layout.Row
@@ -1182,8 +1223,21 @@ index de941137..6db2f133 100644
              items(
                  count = channels.itemCount,
                  key = channels.itemKey { it.id }
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/PlaylistScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/PlaylistScreen.kt
+index a352bd3..7e368fb 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/PlaylistScreen.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/PlaylistScreen.kt
+@@ -135,7 +135,7 @@ internal fun PlaylistRoute(
+     val isSeriesPlaylist by remember { derivedStateOf { playlist?.isSeries ?: false } }
+     val isVodPlaylist by remember { derivedStateOf { playlist?.isVod ?: false } }
+ 
+-    val sorts = Sort.entries
++    val sorts = Sort.entries.filter { it != Sort.MOST_PLAYED }
+     val sort by viewModel.sort.collectAsStateWithLifecycle()
+ 
+     val query by viewModel.query.collectAsStateWithLifecycle()
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
-index 9d8d32e0..818811ad 100644
+index 9d8d32e..818811a 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelGallery.kt
 @@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
@@ -1261,7 +1315,7 @@ index 9d8d32e0..818811ad 100644
 +
 +private val THUMBNAIL_SETTLE_DELAY = 500.milliseconds
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
-index 16fb6f4f..a80e114a 100644
+index 16fb6f4..a80e114 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/ChannelItem.kt
 @@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
@@ -1310,7 +1364,7 @@ index 16fb6f4f..a80e114a 100644
                          },
                          contentDescription = channel.title,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
-index 1143f2cc..074ff603 100644
+index 1143f2c..074ff60 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/playlist/components/PlaylistTabRow.kt
 @@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.PushPin
@@ -1330,7 +1384,7 @@ index 1143f2cc..074ff603 100644
          BackStackHandler(
              enabled = focusCategory != null,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
-index ec6c3005..072d9f3c 100644
+index ec6c300..072d9f3 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
 @@ -242,13 +242,15 @@ internal fun AppearanceFragment(
@@ -1351,7 +1405,7 @@ index ec6c3005..072d9f3c 100644
                      }
                  }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
-index 0d12e028..66999a3b 100644
+index 0d12e02..66999a3 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 @@ -9,7 +9,12 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -1468,7 +1522,7 @@ index 0d12e028..66999a3b 100644
          }
          item {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/FontFamilies.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/FontFamilies.kt
-index 80a68016..7dfa62b9 100644
+index 80a6801..7dfa62b 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/FontFamilies.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/FontFamilies.kt
 @@ -9,9 +9,10 @@ import androidx.compose.ui.text.TextStyle
@@ -1486,7 +1540,7 @@ index 80a68016..7dfa62b9 100644
  
  fun Typography.withFontFamily(
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
-index 20362fa7..73e2410b 100644
+index 20362fa..73e2410 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/Player.kt
 @@ -1,6 +1,8 @@
@@ -1551,7 +1605,7 @@ index 20362fa7..73e2410b 100644
          },
          update = { view ->
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
-index d7e3b590..9f618d68 100644
+index d7e3b59..9f618d6 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/PullPanelLayout.kt
 @@ -16,19 +16,22 @@ import androidx.compose.ui.layout.Layout
@@ -1603,7 +1657,7 @@ index d7e3b590..9f618d68 100644
                  contentPlaceable.placeRelative(0, 0)
                  panelPlaceable.placeRelative(contentPlaceable.width, 0)
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
-index 5a89dae8..89e88215 100644
+index 5a89dae..89e8821 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
 @@ -37,7 +37,7 @@ fun MaskState.toggle() {
@@ -1680,7 +1734,7 @@ index 5a89dae8..89e88215 100644
      private fun unlockImpl(key: Any) {
 diff --git a/app/smartphone/src/main/res/layout/view_player_texture.xml b/app/smartphone/src/main/res/layout/view_player_texture.xml
 new file mode 100644
-index 00000000..217bf899
+index 0000000..217bf89
 --- /dev/null
 +++ b/app/smartphone/src/main/res/layout/view_player_texture.xml
 @@ -0,0 +1,7 @@
@@ -1692,7 +1746,7 @@ index 00000000..217bf899
 +    app:surface_type="texture_view"
 +    app:use_controller="false" />
 diff --git a/app/smartphone/src/main/res/xml/shortcuts.xml b/app/smartphone/src/main/res/xml/shortcuts.xml
-index cf25770c..630547a6 100644
+index cf25770..630547a 100644
 --- a/app/smartphone/src/main/res/xml/shortcuts.xml
 +++ b/app/smartphone/src/main/res/xml/shortcuts.xml
 @@ -10,7 +10,7 @@
@@ -1705,7 +1759,7 @@ index cf25770c..630547a6 100644
              <extra
                  android:name="shortcut:channel-recently"
 diff --git a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
-index 407419c1..c1df9ddc 100644
+index 407419c..c1df9dd 100644
 --- a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
 +++ b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
 @@ -1,7 +1,12 @@
@@ -1772,7 +1826,7 @@ index 407419c1..c1df9ddc 100644
 +    }
  }
 diff --git a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt b/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
-index c4113040..6864ceb4 100644
+index c411304..6864ceb 100644
 --- a/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
 +++ b/business/channel/src/main/java/com/m3u/business/channel/ChannelViewModel.kt
 @@ -2,7 +2,6 @@ package com.m3u.business.channel
@@ -1833,7 +1887,7 @@ index c4113040..6864ceb4 100644
      }
  }
 diff --git a/business/favorite/build.gradle.kts b/business/favorite/build.gradle.kts
-index 336a4852..15529180 100644
+index 336a485..1552918 100644
 --- a/business/favorite/build.gradle.kts
 +++ b/business/favorite/build.gradle.kts
 @@ -18,6 +18,7 @@ android {
@@ -1845,7 +1899,7 @@ index 336a4852..15529180 100644
      implementation(libs.androidx.core.ktx)
  
 diff --git a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
-index fa5543ab..16cafdb6 100644
+index fa5543a..8e051d0 100644
 --- a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 +++ b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 @@ -1,8 +1,6 @@
@@ -1909,7 +1963,28 @@ index fa5543ab..16cafdb6 100644
      val zapping: StateFlow<Channel?> = combine(
          settings.flowOf(PreferencesKeys.ZAPPING_MODE),
          playerManager.channel
-@@ -103,26 +116,33 @@ class FavoriteViewModel @Inject constructor(
+@@ -67,17 +80,18 @@ class FavoriteViewModel @Inject constructor(
+         Sort.ASC,
+         Sort.DESC,
+         Sort.RECENTLY,
++        Sort.MOST_PLAYED,
+         // mixed channels is not support for favourite gallery.
+         // Sort.MIXED
+     )
+ 
+-    private val sortIndex = MutableStateFlow(sorts.indexOf(Sort.ASC))
++    private val sortIndex = MutableStateFlow(sorts.indexOf(Sort.MOST_PLAYED))
+ 
+     val sort = sortIndex
+         .map { sorts[it] }
+         .stateIn(
+             scope = viewModelScope,
+-            initialValue = Sort.UNSPECIFIED,
++            initialValue = Sort.MOST_PLAYED,
+             started = SharingStarted.WhileSubscribed(5_000L)
+         )
+ 
+@@ -103,26 +117,33 @@ class FavoriteViewModel @Inject constructor(
          val shortcutId = "channel_$id"
          viewModelScope.launch {
              val channel = channelRepository.get(id) ?: return@launch
@@ -1964,7 +2039,7 @@ index fa5543ab..16cafdb6 100644
      }
  
 diff --git a/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt b/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt
-index 1d5aeeae..efff5009 100644
+index 1d5aeea..efff500 100644
 --- a/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt
 +++ b/business/foryou/src/main/java/com/m3u/business/foryou/ForyouViewModel.kt
 @@ -92,15 +92,12 @@ class ForyouViewModel @Inject constructor(
@@ -1990,7 +2065,7 @@ index 1d5aeeae..efff5009 100644
          .stateIn(
              scope = viewModelScope,
 diff --git a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
-index 381dc7a9..03a6bbb5 100644
+index 381dc7a..03a6bbb 100644
 --- a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 +++ b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 @@ -1,8 +1,6 @@
@@ -2078,7 +2153,7 @@ index 381dc7a9..03a6bbb5 100644
      }
  
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
-index 7ab6528a..90a986a6 100644
+index 7ab6528..90a986a 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/ClipMode.kt
 @@ -12,5 +12,6 @@ annotation class ClipMode {
@@ -2090,7 +2165,7 @@ index 7ab6528a..90a986a6 100644
  }
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
 new file mode 100644
-index 00000000..020e53cb
+index 0000000..020e53c
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/NetworkTuning.kt
 @@ -0,0 +1,105 @@
@@ -2200,7 +2275,7 @@ index 00000000..020e53cb
 +    }
 +}
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
-index 09f87c18..35690d3f 100644
+index 09f87c1..35690d3 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 @@ -157,7 +157,6 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
@@ -2253,7 +2328,7 @@ index 09f87c18..35690d3f 100644
  
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
 new file mode 100644
-index 00000000..088a095d
+index 0000000..088a095
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/VideoQuality.kt
 @@ -0,0 +1,42 @@
@@ -2301,7 +2376,7 @@ index 00000000..088a095d
 +}
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/util/context/ChannelShortcuts.kt b/core/foundation/src/main/java/com/m3u/core/foundation/util/context/ChannelShortcuts.kt
 new file mode 100644
-index 00000000..237c9088
+index 0000000..237c908
 --- /dev/null
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/util/context/ChannelShortcuts.kt
 @@ -0,0 +1,43 @@
@@ -2348,8 +2423,172 @@ index 00000000..237c9088
 +    }
 +    return IconCompat.createWithBitmap(scaled)
 +}
+diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt b/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
+index 2e84879..60faa30 100644
+--- a/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
++++ b/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
+@@ -10,5 +10,6 @@ enum class Sort(@StringRes val resId: Int) {
+     ASC(string.ui_sort_asc),
+     DESC(string.ui_sort_desc),
+     RECENTLY(string.ui_sort_recently),
+-    MIXED(string.ui_sort_mixed)
++    MIXED(string.ui_sort_mixed),
++    MOST_PLAYED(string.ui_sort_most_played)
+ }
+\ No newline at end of file
+diff --git a/data/src/androidTest/java/com/m3u/data/database/Migration21To22Test.kt b/data/src/androidTest/java/com/m3u/data/database/Migration21To22Test.kt
+index 3b0f461..2a58d50 100644
+--- a/data/src/androidTest/java/com/m3u/data/database/Migration21To22Test.kt
++++ b/data/src/androidTest/java/com/m3u/data/database/Migration21To22Test.kt
+@@ -49,7 +49,7 @@ class Migration21To22Test {
+             .allowMainThreadQueries()
+             .addMigrations(DatabaseMigrations.migration22To23(TestCredentialVault))
+             .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+diff --git a/data/src/androidTest/java/com/m3u/data/database/Migration22To23Test.kt b/data/src/androidTest/java/com/m3u/data/database/Migration22To23Test.kt
+index 7e572fb..7ca0cfb 100644
+--- a/data/src/androidTest/java/com/m3u/data/database/Migration22To23Test.kt
++++ b/data/src/androidTest/java/com/m3u/data/database/Migration22To23Test.kt
+@@ -50,7 +50,7 @@ class Migration22To23Test {
+             .allowMainThreadQueries()
+             .addMigrations(DatabaseMigrations.migration22To23(TestCredentialVault))
+             .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+@@ -110,7 +110,7 @@ class Migration22To23Test {
+             .allowMainThreadQueries()
+             .addMigrations(DatabaseMigrations.migration22To23(FailingCredentialVault))
+             .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+diff --git a/data/src/androidTest/java/com/m3u/data/database/Migration23To24Test.kt b/data/src/androidTest/java/com/m3u/data/database/Migration23To24Test.kt
+index d533e06..6cc473e 100644
+--- a/data/src/androidTest/java/com/m3u/data/database/Migration23To24Test.kt
++++ b/data/src/androidTest/java/com/m3u/data/database/Migration23To24Test.kt
+@@ -73,7 +73,7 @@ class Migration23To24Test {
+         val database = Room.databaseBuilder(context, M3UDatabase::class.java, DATABASE_NAME)
+             .allowMainThreadQueries()
+             .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+diff --git a/data/src/androidTest/java/com/m3u/data/database/Migration24To25Test.kt b/data/src/androidTest/java/com/m3u/data/database/Migration24To25Test.kt
+index 35f7384..20fbd89 100644
+--- a/data/src/androidTest/java/com/m3u/data/database/Migration24To25Test.kt
++++ b/data/src/androidTest/java/com/m3u/data/database/Migration24To25Test.kt
+@@ -232,7 +232,7 @@ class Migration24To25Test {
+         val database = Room.databaseBuilder(context, M3UDatabase::class.java, DATABASE_NAME)
+             .allowMainThreadQueries()
+             .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+diff --git a/data/src/androidTest/java/com/m3u/data/database/Migration25To26Test.kt b/data/src/androidTest/java/com/m3u/data/database/Migration25To26Test.kt
+index 5289e96..8c1fbd8 100644
+--- a/data/src/androidTest/java/com/m3u/data/database/Migration25To26Test.kt
++++ b/data/src/androidTest/java/com/m3u/data/database/Migration25To26Test.kt
+@@ -59,7 +59,7 @@ class Migration25To26Test {
+         val context = ApplicationProvider.getApplicationContext<Context>()
+         val database = Room.databaseBuilder(context, M3UDatabase::class.java, DATABASE_NAME)
+             .allowMainThreadQueries()
+-            .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++            .addMigrations(DatabaseMigrations.MIGRATION_25_26, DatabaseMigrations.MIGRATION_26_27)
+             .build()
+         val migrated = database.openHelper.writableDatabase
+ 
+diff --git a/data/src/main/java/com/m3u/data/database/DatabaseMigrations.kt b/data/src/main/java/com/m3u/data/database/DatabaseMigrations.kt
+index 99be2a3..f206a1e 100644
+--- a/data/src/main/java/com/m3u/data/database/DatabaseMigrations.kt
++++ b/data/src/main/java/com/m3u/data/database/DatabaseMigrations.kt
+@@ -366,6 +366,12 @@ internal object DatabaseMigrations {
+         }
+     }
+ 
++    val MIGRATION_26_27 = object : Migration(26, 27) {
++        override fun migrate(db: SupportSQLiteDatabase) {
++            db.execSQL("ALTER TABLE `streams` ADD COLUMN `play_count` INTEGER NOT NULL DEFAULT 0")
++        }
++    }
++
+     val MIGRATION_25_26 = object : Migration(25, 26) {
+         override fun migrate(db: SupportSQLiteDatabase) {
+             db.execSQL(
+diff --git a/data/src/main/java/com/m3u/data/database/DatabaseModule.kt b/data/src/main/java/com/m3u/data/database/DatabaseModule.kt
+index 640e1bb..2ebd203 100644
+--- a/data/src/main/java/com/m3u/data/database/DatabaseModule.kt
++++ b/data/src/main/java/com/m3u/data/database/DatabaseModule.kt
+@@ -49,7 +49,10 @@ internal object DatabaseModule {
+         .addMigrations(DatabaseMigrations.MIGRATION_10_11)
+         .addMigrations(DatabaseMigrations.migration22To23(credentialVault))
+         .addMigrations(DatabaseMigrations.MIGRATION_24_25)
+-        .addMigrations(DatabaseMigrations.MIGRATION_25_26)
++        .addMigrations(
++            DatabaseMigrations.MIGRATION_25_26,
++            DatabaseMigrations.MIGRATION_26_27,
++        )
+         .build()
+ 
+     @Provides
+diff --git a/data/src/main/java/com/m3u/data/database/M3UDatabase.kt b/data/src/main/java/com/m3u/data/database/M3UDatabase.kt
+index 3abf401..4d26ee7 100644
+--- a/data/src/main/java/com/m3u/data/database/M3UDatabase.kt
++++ b/data/src/main/java/com/m3u/data/database/M3UDatabase.kt
+@@ -36,7 +36,7 @@ import com.m3u.data.database.model.ProviderPlaybackSessionEntity
+         ChannelMetadataBase::class,
+         ExtensionChannelMetadataOverlay::class,
+     ],
+-    version = 26,
++    version = 27,
+     exportSchema = true,
+     autoMigrations = [
+         AutoMigration(
+diff --git a/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt b/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
+index 1525e4e..bf2822e 100644
+--- a/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
++++ b/data/src/main/java/com/m3u/data/database/dao/ChannelDao.kt
+@@ -401,6 +401,9 @@ interface ChannelDao {
+     @Query("UPDATE streams SET seen = :target WHERE id = :id")
+     suspend fun updateSeen(id: Int, target: Long)
+ 
++    @Query("UPDATE streams SET play_count = play_count + 1 WHERE id = :id")
++    suspend fun incrementPlayCount(id: Int)
++
+     @Query(
+         """
+             WITH TargetChannel AS (
+@@ -472,6 +475,16 @@ interface ChannelDao {
+         """
+     )
+     fun pagingAllFavoriteRecently(): PagingSource<Int, Channel>
++
++    // most played first; channels with the same play count (including never played) stay A-Z.
++    @Query(
++        """
++            SELECT * FROM streams WHERE 1
++            AND favourite = 1
++            ORDER BY play_count DESC, title ASC
++        """
++    )
++    fun pagingAllFavoriteMostPlayed(): PagingSource<Int, Channel>
+     @Query(
+         """
+             SELECT * FROM streams WHERE 1
 diff --git a/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt b/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt
-index 7e8d2e66..2a8a0532 100644
+index 7e8d2e6..2a8a053 100644
 --- a/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt
 +++ b/data/src/main/java/com/m3u/data/database/dao/ProgrammeDao.kt
 @@ -20,6 +20,24 @@ interface ProgrammeDao {
@@ -2377,8 +2616,25 @@ index 7e8d2e66..2a8a0532 100644
      @Query("""SELECT MAX("end") from programmes WHERE epg_url = :epgUrl""")
      suspend fun getMaxEndByEpgUrl(epgUrl: String): Long?
  
+diff --git a/data/src/main/java/com/m3u/data/database/model/Channel.kt b/data/src/main/java/com/m3u/data/database/model/Channel.kt
+index 2b65c1b..6cc1d04 100644
+--- a/data/src/main/java/com/m3u/data/database/model/Channel.kt
++++ b/data/src/main/java/com/m3u/data/database/model/Channel.kt
+@@ -63,7 +63,11 @@ data class Channel(
+      * if it is xtream vod, it may be streamId.
+      * if it is xtream series, it may be seriesId.
+      */
+-    val relationId: String? = null
++    val relationId: String? = null,
++    // how many times this channel has been started; used by the favourite "Most played" sort.
++    @ColumnInfo(name = "play_count", defaultValue = "0")
++    @Exclude
++    val playCount: Int = 0
+ ) {
+     companion object {
+         const val URL_DYNAMIC = "dynamic"
 diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
-index 73c8c115..ffab430a 100644
+index 73c8c11..ffab430 100644
 --- a/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
 +++ b/data/src/main/java/com/m3u/data/parser/epg/EpgData.kt
 @@ -1,8 +1,8 @@
@@ -2453,7 +2709,7 @@ index 73c8c115..ffab430a 100644
  }
  
 diff --git a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
-index 329e0702..45807da4 100644
+index 329e070..45807da 100644
 --- a/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
 +++ b/data/src/main/java/com/m3u/data/parser/epg/EpgParserImpl.kt
 @@ -29,16 +29,23 @@ internal class EpgParserImpl @Inject constructor() : EpgParser {
@@ -2515,8 +2771,37 @@ index 329e0702..45807da4 100644
      private fun XmlPullParser.readProgramme(): EpgProgramme {
          require(XmlPullParser.START_TAG, null, "programme")
          val start = getAttributeValue(null, "start")
+diff --git a/data/src/main/java/com/m3u/data/repository/channel/ChannelRepositoryImpl.kt b/data/src/main/java/com/m3u/data/repository/channel/ChannelRepositoryImpl.kt
+index 3dd1776..642c14b 100644
+--- a/data/src/main/java/com/m3u/data/repository/channel/ChannelRepositoryImpl.kt
++++ b/data/src/main/java/com/m3u/data/repository/channel/ChannelRepositoryImpl.kt
+@@ -46,6 +46,8 @@ internal class ChannelRepositoryImpl @Inject constructor(
+         Sort.DESC -> channelDao.pagingAllByPlaylistUrlDesc(url, category, query)
+         Sort.RECENTLY -> channelDao.pagingAllByPlaylistUrlRecently(url, category, query)
+         Sort.MIXED -> channelDao.pagingAllByPlaylistUrlMixed(url, query)
++        // only offered for favourites; fall back to A-Z elsewhere.
++        Sort.MOST_PLAYED -> channelDao.pagingAllByPlaylistUrlAsc(url, category, query)
+     }
+ 
+     override suspend fun get(id: Int): Channel? = channelDao.get(id)
+@@ -87,6 +89,7 @@ internal class ChannelRepositoryImpl @Inject constructor(
+             val currentVersion = resolveCurrentVersion(selected) ?: return@withExclusive
+             val current = kotlin.time.Clock.System.now().toEpochMilliseconds()
+             channelDao.updateSeen(currentVersion.id, current)
++            channelDao.incrementPlayCount(currentVersion.id)
+         }
+     }
+ 
+@@ -143,6 +146,7 @@ internal class ChannelRepositoryImpl @Inject constructor(
+             Sort.ASC -> channelDao.pagingAllFavoriteAsc()
+             Sort.DESC -> channelDao.pagingAllFavoriteDesc()
+             Sort.RECENTLY -> channelDao.pagingAllFavoriteRecently()
++            Sort.MOST_PLAYED -> channelDao.pagingAllFavoriteMostPlayed()
+             else -> channelDao.pagingAllFavorite()
+         }
+     }
 diff --git a/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt b/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt
-index 914009bd..3fc8e83e 100644
+index 914009b..3fc8e83 100644
 --- a/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt
 +++ b/data/src/main/java/com/m3u/data/repository/playlist/PlaylistRepositoryImpl.kt
 @@ -1229,7 +1229,7 @@ internal class PlaylistRepositoryImpl @Inject constructor(
@@ -2559,7 +2844,7 @@ index 914009bd..3fc8e83e 100644
      }
  
 diff --git a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepository.kt b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepository.kt
-index 0dbc0b6f..2e0e6963 100644
+index 0dbc0b6..2e0e696 100644
 --- a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepository.kt
 +++ b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepository.kt
 @@ -28,6 +28,7 @@ interface ProgrammeRepository {
@@ -2571,7 +2856,7 @@ index 0dbc0b6f..2e0e6963 100644
      suspend fun getProgrammesCurrently(playlistUrl: String): Map<String, Programme>
  }
 diff --git a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
-index 1c37fbda..a7e11d71 100644
+index 1c37fbd..a7e11d7 100644
 --- a/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
 +++ b/data/src/main/java/com/m3u/data/repository/programme/ProgrammeRepositoryImpl.kt
 @@ -36,6 +36,7 @@ import kotlinx.coroutines.ensureActive
@@ -2722,7 +3007,7 @@ index 1c37fbda..a7e11d71 100644
      ignoreCache: Boolean,
      hasCachedProgrammes: Boolean,
 diff --git a/data/src/main/java/com/m3u/data/service/PlayerManager.kt b/data/src/main/java/com/m3u/data/service/PlayerManager.kt
-index b4a934c2..11583bda 100644
+index b4a934c..11583bd 100644
 --- a/data/src/main/java/com/m3u/data/service/PlayerManager.kt
 +++ b/data/src/main/java/com/m3u/data/service/PlayerManager.kt
 @@ -41,11 +41,14 @@ interface PlayerManager {
@@ -2742,7 +3027,7 @@ index b4a934c2..11583bda 100644
      val cwPosition: SharedFlow<Long>
      suspend fun onResetPlayback(channelUrl: String)
 diff --git a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
-index 64923da1..9cc6ca4b 100644
+index 64923da..9cc6ca4 100644
 --- a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 +++ b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 @@ -4,6 +4,7 @@ import android.content.Context
@@ -3459,7 +3744,7 @@ index 64923da1..9cc6ca4b 100644
  }
 diff --git a/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
 new file mode 100644
-index 00000000..e3551bcf
+index 0000000..e3551bc
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/StreamRecorder.kt
 @@ -0,0 +1,255 @@
@@ -3720,7 +4005,7 @@ index 00000000..e3551bcf
 +}
 diff --git a/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
 new file mode 100644
-index 00000000..074e8909
+index 0000000..074e890
 --- /dev/null
 +++ b/data/src/main/java/com/m3u/data/service/internal/ThumbnailRefreshPolicy.kt
 @@ -0,0 +1,46 @@
@@ -3771,7 +4056,7 @@ index 00000000..074e8909
 +    }
 +}
 diff --git a/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt b/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt
-index 9aee389b..10f3e3bf 100644
+index 9aee389..10f3e3b 100644
 --- a/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt
 +++ b/data/src/main/java/com/m3u/data/worker/ProgrammeReminder.kt
 @@ -9,16 +9,19 @@ import android.media.RingtoneManager
@@ -3876,7 +4161,7 @@ index 9aee389b..10f3e3bf 100644
      }
  }
 diff --git a/data/src/main/java/com/m3u/data/worker/SubscriptionWorker.kt b/data/src/main/java/com/m3u/data/worker/SubscriptionWorker.kt
-index 3f11d63d..bf4aa82a 100644
+index 3f11d63..bf4aa82 100644
 --- a/data/src/main/java/com/m3u/data/worker/SubscriptionWorker.kt
 +++ b/data/src/main/java/com/m3u/data/worker/SubscriptionWorker.kt
 @@ -9,6 +9,7 @@ import android.content.Intent
@@ -3949,7 +4234,7 @@ index 3f11d63d..bf4aa82a 100644
          private const val INPUT_STRING_TITLE = "title"
          private const val INPUT_STRING_URL = "url"
 diff --git a/i18n/src/main/res/values-de-rDE/feat_setting.xml b/i18n/src/main/res/values-de-rDE/feat_setting.xml
-index d67bdc60..e4676312 100644
+index d67bdc6..e467631 100644
 --- a/i18n/src/main/res/values-de-rDE/feat_setting.xml
 +++ b/i18n/src/main/res/values-de-rDE/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -3962,7 +4247,7 @@ index d67bdc60..e4676312 100644
      <string name="feat_setting_no_picture_mode">keine Sendericons anzeigen</string>
      <string name="feat_setting_no_picture_mode_description">kann die Leistung verbessern</string>
 diff --git a/i18n/src/main/res/values-es-rES/feat_setting.xml b/i18n/src/main/res/values-es-rES/feat_setting.xml
-index 40c5452f..1c321678 100644
+index 40c5452..1c32167 100644
 --- a/i18n/src/main/res/values-es-rES/feat_setting.xml
 +++ b/i18n/src/main/res/values-es-rES/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -3975,7 +4260,7 @@ index 40c5452f..1c321678 100644
      <string name="feat_setting_no_picture_mode">modo sin imagen</string>
      <string name="feat_setting_no_picture_mode_description">podría mejorar el rendimiento</string>
 diff --git a/i18n/src/main/res/values-es-rMX/feat_setting.xml b/i18n/src/main/res/values-es-rMX/feat_setting.xml
-index 4e63748e..6fd03df2 100644
+index 4e63748..6fd03df 100644
 --- a/i18n/src/main/res/values-es-rMX/feat_setting.xml
 +++ b/i18n/src/main/res/values-es-rMX/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -3988,7 +4273,7 @@ index 4e63748e..6fd03df2 100644
      <string name="feat_setting_no_picture_mode">modo sin imagen</string>
      <string name="feat_setting_no_picture_mode_description">podría mejorar el rendimiento</string>
 diff --git a/i18n/src/main/res/values-fr-rFR/feat_setting.xml b/i18n/src/main/res/values-fr-rFR/feat_setting.xml
-index ba8831a5..b96846ce 100644
+index ba8831a..b96846c 100644
 --- a/i18n/src/main/res/values-fr-rFR/feat_setting.xml
 +++ b/i18n/src/main/res/values-fr-rFR/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -4001,7 +4286,7 @@ index ba8831a5..b96846ce 100644
      <string name="feat_setting_no_picture_mode">mode sans image</string>
      <string name="feat_setting_no_picture_mode_description">peut améliorer les performances</string>
 diff --git a/i18n/src/main/res/values-id-rID/feat_setting.xml b/i18n/src/main/res/values-id-rID/feat_setting.xml
-index 5ca39ede..c690e2b3 100644
+index 5ca39ed..c690e2b 100644
 --- a/i18n/src/main/res/values-id-rID/feat_setting.xml
 +++ b/i18n/src/main/res/values-id-rID/feat_setting.xml
 @@ -78,8 +78,6 @@
@@ -4014,7 +4299,7 @@ index 5ca39ede..c690e2b3 100644
      <string name="feat_setting_no_picture_mode">mode tanpa gambar</string>
      <string name="feat_setting_no_picture_mode_description">menonaktifkan semua gambar dan logo untuk meningkatkan performa</string>
 diff --git a/i18n/src/main/res/values-it-rIT/feat_setting.xml b/i18n/src/main/res/values-it-rIT/feat_setting.xml
-index 8eb9f260..34956e28 100644
+index 8eb9f26..34956e2 100644
 --- a/i18n/src/main/res/values-it-rIT/feat_setting.xml
 +++ b/i18n/src/main/res/values-it-rIT/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -4027,7 +4312,7 @@ index 8eb9f260..34956e28 100644
      <string name="feat_setting_no_picture_mode">modalità senza immagini</string>
      <string name="feat_setting_no_picture_mode_description">può migliorare le prestazioni</string>
 diff --git a/i18n/src/main/res/values-pt-rBR/feat_setting.xml b/i18n/src/main/res/values-pt-rBR/feat_setting.xml
-index 4fa3c9b1..42ed6f86 100644
+index 4fa3c9b..42ed6f8 100644
 --- a/i18n/src/main/res/values-pt-rBR/feat_setting.xml
 +++ b/i18n/src/main/res/values-pt-rBR/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -4040,7 +4325,7 @@ index 4fa3c9b1..42ed6f86 100644
      <string name="feat_setting_no_picture_mode">Sem modo de imagem</string>
      <string name="feat_setting_no_picture_mode_description">Pode melhorar o desempenho</string>
 diff --git a/i18n/src/main/res/values-ro-rRO/feat_setting.xml b/i18n/src/main/res/values-ro-rRO/feat_setting.xml
-index bb000d8b..8b5bfeae 100644
+index bb000d8..8b5bfea 100644
 --- a/i18n/src/main/res/values-ro-rRO/feat_setting.xml
 +++ b/i18n/src/main/res/values-ro-rRO/feat_setting.xml
 @@ -83,8 +83,6 @@
@@ -4053,7 +4338,7 @@ index bb000d8b..8b5bfeae 100644
      <string name="feat_setting_no_picture_mode">fara logo canale</string>
      <string name="feat_setting_no_picture_mode_description">poate imbunatati performanta</string>
 diff --git a/i18n/src/main/res/values-sv-rSE/feat_setting.xml b/i18n/src/main/res/values-sv-rSE/feat_setting.xml
-index 260c5740..c63556eb 100644
+index 260c574..c63556e 100644
 --- a/i18n/src/main/res/values-sv-rSE/feat_setting.xml
 +++ b/i18n/src/main/res/values-sv-rSE/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -4066,7 +4351,7 @@ index 260c5740..c63556eb 100644
      <string name="feat_setting_no_picture_mode">bildlöst läge</string>
      <string name="feat_setting_no_picture_mode_description">kan förbättra prestandan</string>
 diff --git a/i18n/src/main/res/values-tr-rTR/feat_setting.xml b/i18n/src/main/res/values-tr-rTR/feat_setting.xml
-index 108f8626..a500c781 100644
+index 108f862..a500c78 100644
 --- a/i18n/src/main/res/values-tr-rTR/feat_setting.xml
 +++ b/i18n/src/main/res/values-tr-rTR/feat_setting.xml
 @@ -79,8 +79,6 @@
@@ -4079,7 +4364,7 @@ index 108f8626..a500c781 100644
      <string name="feat_setting_no_picture_mode">resimsiz mod</string>
      <string name="feat_setting_no_picture_mode_description">performansı artırabilir</string>
 diff --git a/i18n/src/main/res/values-zh-rCN/feat_setting.xml b/i18n/src/main/res/values-zh-rCN/feat_setting.xml
-index 0495d15d..c32bc241 100644
+index 0495d15..c32bc24 100644
 --- a/i18n/src/main/res/values-zh-rCN/feat_setting.xml
 +++ b/i18n/src/main/res/values-zh-rCN/feat_setting.xml
 @@ -81,8 +81,6 @@
@@ -4092,7 +4377,7 @@ index 0495d15d..c32bc241 100644
      <string name="feat_setting_no_picture_mode">无图模式</string>
      <string name="feat_setting_no_picture_mode_description">可能会对性能有所提升</string>
 diff --git a/i18n/src/main/res/values/feat_setting.xml b/i18n/src/main/res/values/feat_setting.xml
-index af9b4cdb..be0e539c 100644
+index af9b4cd..be0e539 100644
 --- a/i18n/src/main/res/values/feat_setting.xml
 +++ b/i18n/src/main/res/values/feat_setting.xml
 @@ -85,8 +85,6 @@
@@ -4128,7 +4413,7 @@ index af9b4cdb..be0e539c 100644
      <string name="feat_setting_label_restore">Restore</string>
      <string name="feat_setting_canvas_dark">dark</string>
 diff --git a/i18n/src/main/res/values/feat_stream.xml b/i18n/src/main/res/values/feat_stream.xml
-index 8610e14f..262e340b 100644
+index 8610e14..262e340 100644
 --- a/i18n/src/main/res/values/feat_stream.xml
 +++ b/i18n/src/main/res/values/feat_stream.xml
 @@ -15,6 +15,10 @@
@@ -4142,3 +4427,15 @@ index 8610e14f..262e340b 100644
      <string name="feat_channel_tooltip_screen_rotating">screen rotating</string>
      <string name="feat_channel_tooltip_choose_format">choose format</string>
      <string name="feat_channel_track_type_audio">Audio</string>
+diff --git a/i18n/src/main/res/values/ui.xml b/i18n/src/main/res/values/ui.xml
+index 2421063..5912e30 100644
+--- a/i18n/src/main/res/values/ui.xml
++++ b/i18n/src/main/res/values/ui.xml
+@@ -62,6 +62,7 @@
+     <string name="ui_sort_desc">Z-A</string>
+     <string name="ui_sort_recently">Recently</string>
+     <string name="ui_sort_mixed">Mixed</string>
++    <string name="ui_sort_most_played">Most played</string>
+     <string name="ui_sort_never_played">never played</string>
+     <string name="ui_sort_unspecified">Unspecified</string>
+     <string name="ui_connect">Connect</string>
