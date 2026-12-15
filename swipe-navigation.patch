@@ -239,7 +239,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph
 index 5de3c49..a9b82f3 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -4,7 +4,12 @@ import androidx.compose.animation.fadeIn
+@@ -4,7 +4,13 @@ import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.fillMaxSize
@@ -249,6 +249,7 @@ index 5de3c49..a9b82f3 100644
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.snapshotFlow
++import kotlinx.coroutines.flow.first
  import androidx.compose.ui.Modifier
  import androidx.navigation.NavGraphBuilder
  import androidx.navigation.compose.composable
@@ -265,7 +266,7 @@ index 5de3c49..a9b82f3 100644
  fun NavGraphBuilder.rootGraph(
      contentPadding: PaddingValues,
      navigateToPlaylist: (Playlist) -> Unit,
-@@ -24,75 +35,143 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,75 +35,156 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -328,20 +329,33 @@ index 5de3c49..a9b82f3 100644
 +    onNestedDetailVisibilityChanged: (Boolean) -> Unit,
 +) {
 +    val destinations = Destination.entries
-+    val requestedPage = page()
++    val pageCount = destinations.size
++    val requestedPage = page().coerceIn(destinations.indices)
++    // Three copies create a circular-feeling pager. The middle copy is the resting range;
++    // moving into either outer copy is immediately recentered without a visible page change.
++    val middlePage = pageCount + requestedPage
 +    val pagerState = rememberPagerState(
-+        initialPage = requestedPage.coerceIn(destinations.indices),
-+        pageCount = { destinations.size },
++        initialPage = middlePage,
++        pageCount = { pageCount * 3 },
 +    )
 +
-+    // Report only settled pages so a half-finished drag never flips the app state.
-+    LaunchedEffect(pagerState) {
-+        snapshotFlow { pagerState.settledPage }.collect(onPageChanged)
++    // Publish only settled logical pages. Recenter outer copies to the middle copy so the
++    // user can continue swiping in either direction indefinitely.
++    LaunchedEffect(pagerState, pageCount) {
++        snapshotFlow { pagerState.settledPage }.collect { settledPage ->
++            val logicalPage = settledPage % pageCount
++            onPageChanged(logicalPage)
++            if (settledPage < pageCount || settledPage >= pageCount * 2) {
++                pagerState.scrollToPage(pageCount + logicalPage)
++            }
++        }
 +    }
-+    // Programmatic requests (e.g. "go to Setting > Playlists").
-+    LaunchedEffect(requestedPage) {
-+        val target = requestedPage.coerceIn(destinations.indices)
-+        if (!pagerState.isScrollInProgress && pagerState.currentPage != target) {
++    // Programmatic requests (for example, opening Setting > Playlists) are applied after
++    // an in-progress gesture finishes, rather than being silently dropped.
++    LaunchedEffect(requestedPage, pageCount) {
++        snapshotFlow { pagerState.isScrollInProgress }.first { scrolling -> !scrolling }
++        val target = pageCount + requestedPage
++        if (pagerState.settledPage % pageCount != requestedPage) {
 +            pagerState.animateScrollToPage(target)
 +        }
 +    }
@@ -349,11 +363,11 @@ index 5de3c49..a9b82f3 100644
 +    HorizontalPager(
 +        state = pagerState,
 +        userScrollEnabled = userScrollEnabled(),
-+        key = { destinations[it].name },
++        key = { it },
 +        modifier = Modifier.fillMaxSize(),
 +    ) { index ->
 +        RootDestinationContent(
-+            destination = destinations[index],
++            destination = destinations[index % pageCount],
              contentPadding = contentPadding,
 -            modifier = Modifier
 -                .fillMaxSize()
