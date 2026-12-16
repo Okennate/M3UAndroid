@@ -324,8 +324,8 @@ index 5de3c499..de349eb9 100644
          route = Destination.Foryou.name,
 -        enterTransition = { fadeIn() },
 -        exitTransition = { fadeOut() }
-+        enterTransition = { EnterTransition.None },
-+        exitTransition = { ExitTransition.None }
++        enterTransition = { if (onOpenSearch != null) EnterTransition.None else fadeIn() },
++        exitTransition = { if (onOpenSearch != null) ExitTransition.None else fadeOut() }
      ) {
 @@ -53,5 +64,5 @@
      composable(
