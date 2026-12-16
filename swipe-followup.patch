@@ -222,15 +222,16 @@ new file mode 100644
 index 00000000..71323711
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,62 @@
 +package com.m3u.smartphone.ui.common
 +
-+import androidx.compose.foundation.gestures.awaitEachGesture
+++import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.gestures.awaitFirstDown
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.rememberUpdatedState
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.input.pointer.PointerEventPass
 +import androidx.compose.ui.input.pointer.pointerInput
 +import androidx.compose.ui.input.pointer.positionChange
 +import androidx.compose.ui.platform.LocalDensity
@@ -240,12 +241,8 @@ index 00000000..71323711
 +private val SWIPE_DISTANCE = 72.dp
 +
 +/**
-+ * Calls [onSwipe] after a deliberate horizontal swipe (either direction).
-+ *
-+ * It is a lightweight listener: it watches pointer events in the Main pass, i.e. after the
-+ * content underneath has had its turn, so anything that scrolls or drags (lists, carousels,
-+ * sliders) keeps working and simply cancels the swipe. It consumes nothing, composes nothing
-+ * extra and does no work at all when [enabled] is false.
++ * Detects a deliberate horizontal swipe without consuming pointer events.
++ * Vertical scrolling and child gestures are left to the content.
 + */
 +@Composable
 +fun Modifier.onHorizontalSwipe(
@@ -255,24 +252,39 @@ index 00000000..71323711
 +    if (!enabled) return this
 +    val currentOnSwipe by rememberUpdatedState(onSwipe)
 +    val threshold = with(LocalDensity.current) { SWIPE_DISTANCE.toPx() }
-+    return pointerInput(threshold) {
++    return pointerInput(enabled, threshold) {
 +        awaitEachGesture {
 +            awaitFirstDown(requireUnconsumed = false)
 +            var dx = 0f
 +            var dy = 0f
-+            do {
-+                val event = awaitPointerEvent()
-+                val change = event.changes.firstOrNull() ?: return@awaitEachGesture
-+                // Multi-touch, or a child (list / carousel / slider) took the gesture: not ours.
-+                if (event.changes.size > 1 || change.isConsumed) return@awaitEachGesture
++            var horizontal = false
++
++            while (true) {
++                val event = awaitPointerEvent(PointerEventPass.Main)
++                val change = event.changes.firstOrNull() ?: break
++                if (event.changes.size != 1 || change.isConsumed) break
++
 +                val delta = change.positionChange()
 +                dx += delta.x
 +                dy += delta.y
-+            } while (event.changes.any { it.pressed })
-+            if (abs(dx) >= threshold && abs(dx) > 2f * abs(dy)) currentOnSwipe()
++
++                if (!horizontal) {
++                    if (abs(dy) > viewConfiguration.touchSlop) break
++                    horizontal = abs(dx) > viewConfiguration.touchSlop &&
++                        abs(dx) > abs(dy)
++                }
++
++                if (!change.pressed) {
++                    if (horizontal && abs(dx) >= threshold && abs(dx) > 1.5f * abs(dy)) {
++                        currentOnSwipe()
++                    }
++                    break
++                }
++            }
 +        }
 +    }
 +}
++
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 index 5de3c499..de349eb9 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
@@ -350,27 +362,20 @@ index 5de3c499..de349eb9 100644
 +        } else {
 +            // Swipe mode: a plain search field above the main Settings list (hidden inside
 +            // Settings sub-pages). It only opens the app's existing search.
-+            var detailVisible by remember { mutableStateOf(false) }
 +            Column(modifier = settingModifier) {
-+                if (!detailVisible) {
-+                    SettingsSearchField(
-+                        onClick = onOpenSearch,
-+                        modifier = Modifier
-+                            .fillMaxWidth()
-+                            .padding(horizontal = 16.dp, vertical = 8.dp),
-+                    )
-+                }
++                SettingsSearchField(
++                    onClick = onOpenSearch,
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .padding(horizontal = 16.dp, vertical = 8.dp),
++                )
 +                SettingRoute(
 +                    contentPadding = contentPadding,
-+                    onDetailVisibilityChanged = {
-+                        detailVisible = it
-+                        onNestedDetailVisibilityChanged(it)
-                     },
--                ),
--        )
++                    onDetailVisibilityChanged = onNestedDetailVisibilityChanged,
 +                    modifier = Modifier.weight(1f),
 +                )
 +            }
 +        }
+++        }
      }
  }
