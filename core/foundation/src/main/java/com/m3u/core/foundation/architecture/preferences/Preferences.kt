@@ -168,6 +168,7 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
         ThemePreferencesSnapshot.DEFAULT.followSystemTheme,
     )
     put(PreferencesKeys.ZAPPING_MODE, false)
+    put(PreferencesKeys.SWIPE_NAVIGATION, true)
     put(PreferencesKeys.BRIGHTNESS_GESTURE, false)
     put(PreferencesKeys.VOLUME_GESTURE, false)
     put(PreferencesKeys.SCREENCAST, false)
@@ -229,6 +230,7 @@ object PreferencesKeys {
     val USE_DYNAMIC_COLORS = booleanPreferencesKey("use-dynamic-colors")
     val FOLLOW_SYSTEM_THEME = booleanPreferencesKey("follow-system-theme")
     val ZAPPING_MODE = booleanPreferencesKey("zapping-mode")
+    val SWIPE_NAVIGATION = booleanPreferencesKey("swipe-navigation")
     val BRIGHTNESS_GESTURE = booleanPreferencesKey("brightness-gesture")
     val VOLUME_GESTURE = booleanPreferencesKey("volume-gesture")
     val SCREENCAST = booleanPreferencesKey("screencast")
