@@ -51,6 +51,39 @@ jobs:
           git apply --check "$RUNNER_TEMP/swipe-followup.patch"
           git apply "$RUNNER_TEMP/swipe-followup.patch"
 
+      - name: Fix parser Kotlin plugin repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("parser/settings.gradle.kts")
+          if not settings.is_file():
+              raise SystemExit("parser/settings.gradle.kts is missing; submodule checkout failed")
+
+          content = settings.read_text()
+          old = """pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }"""
+          new = """pluginManagement {
+              repositories {
+                  maven("https://packages.jetbrains.team/maven/p/kt/dev")
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }"""
+
+          if new in content:
+              print("Parser plugin repositories are already corrected.")
+          elif old in content:
+              settings.write_text(content.replace(old, new, 1))
+              print("Updated parser plugin repositories.")
+          else:
+              raise SystemExit("Unexpected parser/settings.gradle.kts content; refusing an unsafe edit.")
+          PY
+
       - name: Build smartphone release APK
         run: ./gradlew :app:smartphone:assembleRelease
 
