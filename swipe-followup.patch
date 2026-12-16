@@ -225,7 +225,7 @@ index 00000000..71323711
 @@ -0,0 +1,61 @@
 +package com.m3u.smartphone.ui.common
 +
-++import androidx.compose.foundation.gestures.awaitEachGesture
++import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.gestures.awaitFirstDown
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.rememberUpdatedState
