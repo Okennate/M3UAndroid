@@ -132,7 +132,7 @@ internal fun FloatingAppNavigationDock(
         val showRemoteControl = enabled && remoteControlVisible
         val targetNavigationWidth = calculateFloatingNavigationDockNavigationWidth(
             containerWidth = maxWidth,
-            itemCount = Destination.entries.size,
+            itemCount = Destination.primaryEntries.size,
             trailingActionVisible = showRemoteControl,
             trailingActionSlotWidth = FLOATING_REMOTE_CONTROL_SLOT_WIDTH,
         )
@@ -322,7 +322,7 @@ internal fun FloatingAppNavigationBar(
     widthResolvedByParent: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val destinations = Destination.entries
+    val destinations = Destination.primaryEntries
     val selectedIndex = destinations.indexOf(selectedDestination).coerceAtLeast(0)
     val density = LocalDensity.current
     val hapticFeedback = LocalHapticFeedback.current

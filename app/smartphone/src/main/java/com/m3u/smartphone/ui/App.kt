@@ -182,7 +182,7 @@ private fun AppImpl(
     val textFieldState = rememberTextFieldState()
     val navigationBackdrop = rememberLayerBackdrop()
     var nestedDetailVisible by remember { mutableStateOf(false) }
-    var searchBarVisible by remember { mutableStateOf(false) }
+    var navigationVisible by remember { mutableStateOf(true) }
     val onNestedDetailVisibilityChanged = remember {
         { visible: Boolean -> nestedDetailVisible = visible }
     }
@@ -216,14 +216,15 @@ private fun AppImpl(
                 showDistance = with(density) { SEARCH_BAR_SHOW_DISTANCE.toPx() },
             ),
             isEnabled = { !searchActive && !imeVisible },
-            isVisible = { searchBarVisible },
-            setVisible = { searchBarVisible = it },
+            isVisible = { navigationVisible },
+            setVisible = { navigationVisible = it },
         )
     }
-    val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
+    val isTopLevelRoute = currentDestination != null &&
+        currentDestination != Destination.Setting && !nestedDetailVisible
     val showBottomNavigation = shouldShowBottomNavigation(
         mode = navigationMode,
-        isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
+        isTopLevelRoute = isTopLevelRoute && (navigationVisible || searchActive || imeVisible),
         isSearchActive = searchActive,
         isImeVisible = imeVisible,
     )
@@ -318,6 +319,7 @@ private fun AppImpl(
                 contentPadding = arguments.contentPadding,
                 showBottomEdgeBlur = arguments.showBottomEdgeBlur,
                 showContextualTopBar = arguments.showContextualTopBar,
+                showSettingsAction = arguments.showSettingsAction,
                 showSearchBar = arguments.showSearchBar,
                 searchActive = arguments.searchActive,
                 searchBarScrollConnection = arguments.searchBarScrollConnection,
@@ -342,6 +344,7 @@ private fun AppImpl(
             isRootPlaylistConfiguration = isRootPlaylistConfiguration,
             isNestedDetailVisible = nestedDetailVisible,
         ),
+        showSettingsAction = currentDestination != Destination.Setting,
         onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
     )
 
@@ -378,7 +381,7 @@ private fun AppImpl(
             AppNavigationMode.SideRail -> {
                 NavigationSuiteScaffold(
                     navigationSuiteItems = {
-                        Destination.entries.forEach { destination ->
+                        Destination.primaryEntries.forEach { destination ->
                             val selected = destination == currentDestination
                             item(
                                 icon = {
@@ -504,6 +507,7 @@ private class AppContentArguments(
     val contentPadding: PaddingValues,
     val showBottomEdgeBlur: Boolean,
     val showContextualTopBar: Boolean,
+    val showSettingsAction: Boolean,
     val showSearchBar: Boolean,
     val searchActive: Boolean,
     val searchBarScrollConnection: NestedScrollConnection,
@@ -522,6 +526,7 @@ private fun AppContent(
     contentPadding: PaddingValues,
     showBottomEdgeBlur: Boolean,
     showContextualTopBar: Boolean,
+    showSettingsAction: Boolean,
     showSearchBar: Boolean,
     searchActive: Boolean,
     searchBarScrollConnection: NestedScrollConnection,
@@ -667,12 +672,8 @@ private fun AppContent(
         )
     }
         if (!showContextualTopBar && !showSearchBar && !searchActive) {
-            IconButton(
-                onClick = {
-                    coroutineScope.launch {
-                        searchBarState.animateToExpanded()
-                    }
-                },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(
@@ -680,10 +681,26 @@ private fun AppContent(
                         end = 8.dp,
                     ),
             ) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = stringResource(string.ui_search_placeholder),
-                )
+                IconButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            searchBarState.animateToExpanded()
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = stringResource(string.ui_search_placeholder),
+                    )
+                }
+                if (showSettingsAction) {
+                    IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
+                        Icon(
+                            imageVector = Destination.Setting.unselectedIcon,
+                            contentDescription = stringResource(Destination.Setting.iconTextId),
+                        )
+                    }
+                }
             }
         }
     }

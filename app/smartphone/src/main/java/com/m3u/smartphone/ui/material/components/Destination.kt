@@ -38,6 +38,8 @@ enum class Destination(
     );
 
     companion object {
+        val primaryEntries: List<Destination> = entries.filter { it != Setting }
+
         fun of(route: String?): Destination? = try {
             route?.let { valueOf(it) }
         } catch (ignored: Exception) {
