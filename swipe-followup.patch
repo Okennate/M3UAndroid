@@ -319,7 +319,7 @@ index 5de3c499..de349eb9 100644
  ) {
      composable(
          route = Destination.Foryou.name,
-@@ -78,18 +89,41 @@ fun NavGraphBuilder.rootGraph(
+@@ -78,18 +89,40 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
@@ -371,6 +371,5 @@ index 5de3c499..de349eb9 100644
 +                )
 +            }
 +        }
-++        }
      }
  }
