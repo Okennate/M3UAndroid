@@ -243,11 +243,15 @@ index 42f6433..408c48f 100644
          playlistScreen(
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c49..cc271f0 100644
+index 5de3c49..9b611b7 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -4,8 +4,24 @@ import androidx.compose.animation.fadeIn
+@@ -2,10 +2,29 @@ package com.m3u.smartphone.ui.common
+ 
+ import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.pager.HorizontalPager
@@ -263,6 +267,7 @@ index 5de3c49..cc271f0 100644
 +import androidx.compose.runtime.saveable.Saver
 +import androidx.compose.runtime.snapshotFlow
  import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clipToBounds
 +import androidx.lifecycle.Lifecycle
 +import androidx.lifecycle.LifecycleEventObserver
 +import androidx.lifecycle.LifecycleOwner
@@ -271,7 +276,7 @@ index 5de3c49..cc271f0 100644
  import androidx.navigation.NavGraphBuilder
  import androidx.navigation.compose.composable
  import com.m3u.data.database.model.Playlist
-@@ -15,6 +31,43 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
+@@ -15,6 +34,43 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
  import com.m3u.smartphone.ui.material.components.Destination
  import com.m3u.smartphone.ui.material.ktx.Edge
  import com.m3u.smartphone.ui.material.ktx.blurEdge
@@ -315,7 +320,7 @@ index 5de3c49..cc271f0 100644
  
  fun NavGraphBuilder.rootGraph(
      contentPadding: PaddingValues,
-@@ -24,75 +77,195 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,75 +80,204 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -427,6 +432,14 @@ index 5de3c49..cc271f0 100644
 +        // Only the settled page is RESUMED. A neighbour that is being dragged in stays STARTED,
 +        // so screens that publish global `Metadata` on resume don't fight each other mid-swipe.
 +        SwipePageLifecycle(active = pagerState.settledPage == page) {
++            // Opaque, clipped page so neighbouring pages never bleed through or draw over
++            // each other while swiping.
++            Box(
++                modifier = Modifier
++                    .fillMaxSize()
++                    .clipToBounds()
++                    .background(MaterialTheme.colorScheme.background),
++            ) {
 +            RootDestinationContent(
 +                destination = destinations[page % size],
 +                contentPadding = contentPadding,
@@ -437,6 +450,7 @@ index 5de3c49..cc271f0 100644
 +                showBottomEdgeBlur = showBottomEdgeBlur,
 +                onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
 +            )
++            }
 +        }
 +    }
 +}
