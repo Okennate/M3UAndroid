@@ -314,7 +314,7 @@ diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph
 index 5de3c49..065c9c5 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -2,10 +2,33 @@ package com.m3u.smartphone.ui.common
+@@ -2,10 +2,34 @@ package com.m3u.smartphone.ui.common
  
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
@@ -345,6 +345,7 @@ index 5de3c49..065c9c5 100644
 +import androidx.lifecycle.LifecycleOwner
 +import androidx.lifecycle.LifecycleRegistry
 +import androidx.lifecycle.compose.LocalLifecycleOwner
++import kotlin.math.absoluteValue
  import androidx.navigation.NavGraphBuilder
  import androidx.navigation.compose.composable
  import com.m3u.data.database.model.Playlist
