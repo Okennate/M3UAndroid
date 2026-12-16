@@ -83,10 +83,10 @@ index 3d1a9d87..c76905da 100644
              contentPadding = contentPadding,
              showBottomEdgeBlur = showBottomEdgeBlur,
              onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
-+            onOpenSearch = if (swipeMode) {
-+                { coroutineScope.launch { searchBarState.animateToExpanded() } }
-+            } else {
-+                null
++            // Always provide search entry so Settings can show the search field
++            // (both normal and swipe mode). No search icon is shown in the top bar.
++            onOpenSearch = {
++                coroutineScope.launch { searchBarState.animateToExpanded() }
 +            },
              modifier = Modifier
                  .fillMaxWidth()
@@ -111,26 +111,15 @@ index 3d1a9d87..c76905da 100644
 +                .onHorizontalSwipe(enabled = swipeNavigation, onSwipe = onSwipePage),
          )
      }
-         if (!showContextualTopBar && !showSearchBar && !searchActive) {
-@@ -720,6 +714,21 @@ private fun AppContent(
+     if (!showContextualTopBar && !showSearchBar && !searchActive) {
+@@ -720,6 +714,10 @@ private fun AppContent(
                          end = 8.dp,
                      ),
              ) {
-+                // Swipe mode: search lives at the top of the Settings screen instead.
-+                if (!swipeMode) {
-+                    IconButton(
-+                        onClick = {
-+                            coroutineScope.launch {
-+                                searchBarState.animateToExpanded()
-+                            }
-+                        },
-+                    ) {
-+                        Icon(
-+                            imageVector = Icons.Default.Search,
-+                            contentDescription = stringResource(string.ui_search_placeholder),
-+                        )
-+                    }
-+                }
++                // Search icon removed: search lives only at the top of the Settings screen
++                // (both normal and swipe mode). No search IconButton is shown here.
++                // The previous conditional search IconButton has been deleted.
++
                  if (showSettingsAction) {
                      IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
                          Icon(
@@ -164,10 +153,12 @@ index 00000000..3f46ac77
 +import com.m3u.i18n.R.string
 +
 +/**
-+ * Plain search field shown at the top of Settings in swipe mode.
++ * Plain search field shown at the top of Settings.
 + *
 + * It is deliberately only an entry point: tapping it opens the app's existing search (same input
 + * state, same query pipeline, same results), so no second search is created or run.
++ *
++ * Shown in both normal and swipe navigation modes.
 + */
 +@Composable
 +fun SettingsSearchField(
@@ -222,7 +213,7 @@ new file mode 100644
 index 00000000..71323711
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,78 @@
 +package com.m3u.smartphone.ui.common
 +
 +import androidx.compose.foundation.gestures.awaitEachGesture
@@ -238,11 +229,17 @@ index 00000000..71323711
 +import androidx.compose.ui.unit.dp
 +import kotlin.math.abs
 +
-+private val SWIPE_DISTANCE = 72.dp
++private val SWIPE_DISTANCE = 48.dp          // lowered from 72.dp for better responsiveness
++private val MAX_VERTICAL_RATIO = 1.2f       // more tolerant of slight vertical movement
 +
 +/**
 + * Detects a deliberate horizontal swipe without consuming pointer events.
 + * Vertical scrolling and child gestures are left to the content.
++ *
++ * Improvements over previous version:
++ * - Lower distance threshold (48.dp)
++ * - More tolerant vertical ratio
++ * - Decision logic no longer aborts as aggressively on small vertical movement
 + */
 +@Composable
 +fun Modifier.onHorizontalSwipe(
@@ -252,30 +249,42 @@ index 00000000..71323711
 +    if (!enabled) return this
 +    val currentOnSwipe by rememberUpdatedState(onSwipe)
 +    val threshold = with(LocalDensity.current) { SWIPE_DISTANCE.toPx() }
++
 +    return pointerInput(enabled, threshold) {
 +        awaitEachGesture {
 +            awaitFirstDown(requireUnconsumed = false)
 +            var dx = 0f
 +            var dy = 0f
-+            var horizontal = false
++            var decidedHorizontal = false
 +
 +            while (true) {
 +                val event = awaitPointerEvent(PointerEventPass.Main)
 +                val change = event.changes.firstOrNull() ?: break
++
++                // Abort if multi-touch or already consumed by a child
 +                if (event.changes.size != 1 || change.isConsumed) break
 +
 +                val delta = change.positionChange()
 +                dx += delta.x
 +                dy += delta.y
 +
-+                if (!horizontal) {
-+                    if (abs(dy) > viewConfiguration.touchSlop) break
-+                    horizontal = abs(dx) > viewConfiguration.touchSlop &&
-+                        abs(dx) > abs(dy)
++                if (!decidedHorizontal) {
++                    val slop = viewConfiguration.touchSlop
++                    if (abs(dx) > slop || abs(dy) > slop) {
++                        // Prefer horizontal when it clearly dominates
++                        decidedHorizontal = abs(dx) > abs(dy) * 0.7f
++                        if (!decidedHorizontal && abs(dy) > slop) {
++                            // Clearly vertical → give up so scrolling works
++                            break
++                        }
++                    }
 +                }
 +
 +                if (!change.pressed) {
-+                    if (horizontal && abs(dx) >= threshold && abs(dx) > 1.5f * abs(dy)) {
++                    if (decidedHorizontal &&
++                        abs(dx) >= threshold &&
++                        abs(dx) > abs(dy) * MAX_VERTICAL_RATIO
++                    ) {
 +                        currentOnSwipe()
 +                    }
 +                    break
@@ -284,7 +293,6 @@ index 00000000..71323711
 +        }
 +    }
 +}
-+
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 index 5de3c499..de349eb9 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
@@ -317,7 +325,7 @@ index 5de3c499..de349eb9 100644
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
-+    /** Non-null only in swipe mode: lets the Settings screen open the existing search. */
++    /** Always provided so Settings can show the search field in both modes. */
 +    onOpenSearch: (() -> Unit)? = null,
  ) {
      composable(
@@ -335,7 +343,7 @@ index 5de3c499..de349eb9 100644
 +        enterTransition = { EnterTransition.None },
 +        exitTransition = { ExitTransition.None }
      ) {
-@@ -78,21 +89,39 @@ fun NavGraphBuilder.rootGraph(
+@@ -78,21 +89,32 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
@@ -367,27 +375,23 @@ index 5de3c499..de349eb9 100644
 +                    Modifier
 +                },
 +            )
-+        if (onOpenSearch == null) {
-+            SettingRoute(
-+                contentPadding = contentPadding,
-+                onDetailVisibilityChanged = onNestedDetailVisibilityChanged,
-+                modifier = settingModifier,
-+            )
-+        } else {
-+            // Swipe mode: keep the existing app search entry at the top of Settings.
-+            Column(modifier = settingModifier) {
++
++        // Search field is always shown at the top of Settings
++        // (both normal and swipe navigation modes). No search icon elsewhere.
++        Column(modifier = settingModifier) {
++            if (onOpenSearch != null) {
 +                SettingsSearchField(
 +                    onClick = onOpenSearch,
 +                    modifier = Modifier
 +                        .fillMaxWidth()
 +                        .padding(horizontal = 16.dp, vertical = 8.dp),
 +                )
-+                SettingRoute(
-+                    contentPadding = contentPadding,
-+                    onDetailVisibilityChanged = onNestedDetailVisibilityChanged,
-+                    modifier = Modifier.weight(1f),
-+                )
 +            }
++            SettingRoute(
++                contentPadding = contentPadding,
++                onDetailVisibilityChanged = onNestedDetailVisibilityChanged,
++                modifier = Modifier.weight(1f),
++            )
 +        }
      }
  }
