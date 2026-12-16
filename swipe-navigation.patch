@@ -253,7 +253,7 @@ index 6b0731c..85a96d0 100644
  @Composable
  private fun AppUtilityLayer(
      remoteControlVisible: Boolean,
-@@ -382,7 +382,7 @@ private fun AppImpl(
+@@ -382,5 +382,5 @@ private fun AppImpl(
          contentPadding = contentInsets.contentPadding,
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
 -        showSearchBar = searchActive,
