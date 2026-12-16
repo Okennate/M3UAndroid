@@ -138,6 +138,13 @@ index 6b0731c..85a96d0 100644
          navigateToChannel = navigateToChannel,
          contentPadding = contentInsets.contentPadding,
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
+@@ -338,5 +384,5 @@ private fun AppImpl(
+         contentPadding = contentInsets.contentPadding,
+         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
+-        showSearchBar = searchActive,
++        showSearchBar = searchActive || currentDestination == Destination.Setting,
+         searchActive = searchActive,
+         searchBarScrollConnection = searchBarScrollConnection,
 @@ -343,6 +397,8 @@ private fun AppImpl(
              isNestedDetailVisible = nestedDetailVisible,
          ),
@@ -253,13 +260,6 @@ index 6b0731c..85a96d0 100644
  @Composable
  private fun AppUtilityLayer(
      remoteControlVisible: Boolean,
-@@ -336,5 +336,5 @@ private fun AppImpl(
-         contentPadding = contentInsets.contentPadding,
-         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
--        showSearchBar = searchActive,
-+        showSearchBar = searchActive || currentDestination == Destination.Setting,
-         searchActive = searchActive,
-         searchBarScrollConnection = searchBarScrollConnection,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 index 66999a3..ece71b1 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
