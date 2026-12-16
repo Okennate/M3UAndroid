@@ -84,6 +84,40 @@ jobs:
               raise SystemExit("Unexpected parser/settings.gradle.kts content; refusing an unsafe edit.")
           PY
 
+      - name: Fix native-load plugin repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("native-load-gradle-plugin/settings.gradle.kts")
+          if not settings.is_file():
+              raise SystemExit("native-load-gradle-plugin/settings.gradle.kts is missing; submodule checkout failed")
+
+          content = settings.read_text()
+          old = """pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  google()
+                  mavenCentral()
+              }
+          }"""
+          new = """pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }"""
+
+          if new in content:
+              print("native-load plugin repositories are already corrected.")
+          elif old in content:
+              settings.write_text(content.replace(old, new, 1))
+              print("Updated native-load plugin repositories.")
+          else:
+              raise SystemExit("Unexpected native-load-gradle-plugin/settings.gradle.kts content; refusing an unsafe edit.")
+          PY
+
       - name: Build smartphone release APK
         run: ./gradlew :app:smartphone:assembleRelease
 
