@@ -201,7 +201,8 @@ index 6b0731c..85a96d0 100644
 @@ -667,7 +735,8 @@ private fun AppContent(
          )
      }
-         if (!showContextualTopBar && !showSearchBar && !searchActive) {
+-        if (!showContextualTopBar && !showSearchBar && !searchActive) {
++        if (false) {
 -            IconButton(
 +            SwipeAwareSearchButton(
 +                controller = swipeController,
@@ -252,6 +253,13 @@ index 6b0731c..85a96d0 100644
  @Composable
  private fun AppUtilityLayer(
      remoteControlVisible: Boolean,
+@@ -382,7 +382,7 @@ private fun AppImpl(
+         contentPadding = contentInsets.contentPadding,
+         showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
+-        showSearchBar = searchActive,
++        showSearchBar = searchActive || currentDestination == Destination.Setting,
+         searchActive = searchActive,
+         searchBarScrollConnection = searchBarScrollConnection,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 index 66999a3..ece71b1 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
@@ -374,7 +382,7 @@ index 5de3c49..065c9c5 100644
 +@Stable
 +class SwipeRootController(initialPage: Int = Destination.Favorite.ordinal) {
 +    /** Logical page (index into [Destination.entries]) the pager last settled on. */
-+    var page: Int = initialPage
++    var page: Int by mutableStateOf(initialPage)
 +
 +    /** True while the pager is being dragged or animating; used to hide fixed overlays. */
 +    var isSwiping: Boolean by mutableStateOf(false)
