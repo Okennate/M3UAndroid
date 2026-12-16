@@ -25,7 +25,7 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.runtime.Composable
@@ -71,7 +71,7 @@ internal fun OptionalFragment(
             SwitchSharedPreference(
                 title = string.feat_setting_swipe_navigation,
                 content = string.feat_setting_swipe_navigation_description,
-                icon = Icons.Rounded.Swipe,
+                icon = Icons.Rounded.SwapHoriz,
                 checked = swipeNavigation,
                 onChanged = { swipeNavigation = !swipeNavigation }
             )
