@@ -335,7 +335,7 @@ index 5de3c499..de349eb9 100644
 +        enterTransition = { EnterTransition.None },
 +        exitTransition = { ExitTransition.None }
      ) {
-@@ -78,18 +89,39 @@ fun NavGraphBuilder.rootGraph(
+@@ -78,21 +89,39 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
