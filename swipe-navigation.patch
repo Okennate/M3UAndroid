@@ -544,8 +544,7 @@ index 5de3c49..065c9c5 100644
 +        userScrollEnabled = userScrollEnabled(),
 +        pageSpacing = SWIPE_PAGE_SPACING,
 +        // Only ever recycle a page's composition for the same destination.
-+        contentType = { destinations[it % size] },
-+        // Default (unique per virtual page) keys: reusing a key for two pages is a crash risk.
+++        // Default (unique per virtual page) keys: reusing a key for two pages is a crash risk.
 +        modifier = Modifier.fillMaxSize(),
 +    ) { page ->
 +        // Only the settled page is RESUMED. A neighbour that is being dragged in stays STARTED,
