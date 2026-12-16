@@ -681,14 +681,6 @@ private fun AppContent(
                         end = 8.dp,
                     ),
             ) {
-                if (showSettingsAction) {
-                    IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
-                        Icon(
-                            imageVector = Destination.Setting.unselectedIcon,
-                            contentDescription = stringResource(Destination.Setting.iconTextId),
-                        )
-                    }
-                }
                 IconButton(
                     onClick = {
                         coroutineScope.launch {
@@ -700,6 +692,14 @@ private fun AppContent(
                         imageVector = Icons.Default.Search,
                         contentDescription = stringResource(string.ui_search_placeholder),
                     )
+                }
+                if (showSettingsAction) {
+                    IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
+                        Icon(
+                            imageVector = Destination.Setting.unselectedIcon,
+                            contentDescription = stringResource(Destination.Setting.iconTextId),
+                        )
+                    }
                 }
             }
         }
