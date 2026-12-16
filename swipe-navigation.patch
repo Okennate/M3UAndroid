@@ -10,7 +10,7 @@ index 6b0731c..85a96d0 100644
  import androidx.compose.animation.core.tween
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
-@@ -71,10 +72,11 @@ import androidx.compose.runtime.movableContentOf
+@@ -71,10 +72,13 @@ import androidx.compose.runtime.movableContentOf
  import androidx.compose.runtime.mutableStateOf
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
@@ -19,6 +19,8 @@ index 6b0731c..85a96d0 100644
  import androidx.compose.runtime.snapshotFlow
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.graphicsLayer
++import kotlin.math.absoluteValue
  import androidx.compose.ui.platform.LocalContext
  import androidx.compose.ui.platform.LocalDensity
  import androidx.compose.ui.platform.LocalLayoutDirection
