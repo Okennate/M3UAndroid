@@ -1,8 +1,16 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 6b0731c..d377d3f 100644
+index 6b0731c..eb5f56e 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-@@ -71,6 +71,7 @@ import androidx.compose.runtime.movableContentOf
+@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
+ import androidx.compose.animation.shrinkVertically
+ import androidx.compose.animation.core.MutableTransitionState
+ import androidx.compose.animation.core.animateDpAsState
++import androidx.compose.animation.core.animateFloatAsState
+ import androidx.compose.animation.core.tween
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+@@ -71,10 +72,12 @@ import androidx.compose.runtime.movableContentOf
  import androidx.compose.runtime.mutableStateOf
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
@@ -10,7 +18,12 @@ index 6b0731c..d377d3f 100644
  import androidx.compose.runtime.setValue
  import androidx.compose.runtime.snapshotFlow
  import androidx.compose.ui.Alignment
-@@ -101,6 +102,9 @@ import com.m3u.i18n.R.string
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.graphicsLayer
+ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalLayoutDirection
+@@ -101,6 +104,9 @@ import com.m3u.i18n.R.string
  import com.m3u.smartphone.ui.business.channel.PlayerActivity
  import com.m3u.smartphone.ui.business.playlist.components.ChannelGallery
  import com.m3u.smartphone.ui.common.AppNavHost
@@ -20,7 +33,7 @@ index 6b0731c..d377d3f 100644
  import com.m3u.smartphone.ui.common.connect.RemoteControlSheet
  import com.m3u.smartphone.ui.common.connect.RemoteControlSheetValue
  import com.m3u.smartphone.ui.common.helper.LocalHelper
-@@ -189,10 +193,21 @@ private fun AppImpl(
+@@ -189,10 +195,21 @@ private fun AppImpl(
  
      val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
      val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
@@ -43,7 +56,7 @@ index 6b0731c..d377d3f 100644
          }
      }
      val isRootPlaylistConfiguration =
-@@ -221,7 +236,8 @@ private fun AppImpl(
+@@ -221,7 +238,8 @@ private fun AppImpl(
          )
      }
      val isTopLevelRoute = currentDestination != null && !nestedDetailVisible
@@ -53,7 +66,7 @@ index 6b0731c..d377d3f 100644
          mode = navigationMode,
          isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
          isSearchActive = searchActive,
-@@ -290,13 +306,41 @@ private fun AppImpl(
+@@ -290,13 +308,41 @@ private fun AppImpl(
          snapshotFlow { textFieldState.text.toString() }.collect(onSearchQuery)
      }
  
@@ -100,7 +113,7 @@ index 6b0731c..d377d3f 100644
      val navigateToChannel: () -> Unit = {
          if (!zappingMode || !PlayerActivity.isInPipMode) {
              val options = ActivityOptions.makeCustomAnimation(context, 0, 0)
-@@ -323,6 +367,8 @@ private fun AppImpl(
+@@ -323,6 +369,8 @@ private fun AppImpl(
                  searchBarScrollConnection = arguments.searchBarScrollConnection,
                  onNestedDetailVisibilityChanged =
                      arguments.onNestedDetailVisibilityChanged,
@@ -109,7 +122,7 @@ index 6b0731c..d377d3f 100644
              )
          }
      }
-@@ -331,7 +377,13 @@ private fun AppImpl(
+@@ -331,7 +379,13 @@ private fun AppImpl(
          channels = channels,
          searchBarState = searchBarState,
          textFieldState = textFieldState,
@@ -124,7 +137,7 @@ index 6b0731c..d377d3f 100644
          navigateToChannel = navigateToChannel,
          contentPadding = contentInsets.contentPadding,
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
-@@ -343,6 +395,8 @@ private fun AppImpl(
+@@ -343,6 +397,8 @@ private fun AppImpl(
              isNestedDetailVisible = nestedDetailVisible,
          ),
          onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
@@ -133,7 +146,7 @@ index 6b0731c..d377d3f 100644
      )
  
      Box(
-@@ -403,7 +457,11 @@ private fun AppImpl(
+@@ -403,7 +459,11 @@ private fun AppImpl(
                              )
                          }
                      },
@@ -146,7 +159,7 @@ index 6b0731c..d377d3f 100644
                      modifier = Modifier.fillMaxSize(),
                  ) {
                      Box(
-@@ -430,7 +488,9 @@ private fun AppImpl(
+@@ -430,7 +490,9 @@ private fun AppImpl(
  
          if (navigationMode == AppNavigationMode.BottomOverlay) {
              AppUtilityLayer(
@@ -157,7 +170,7 @@ index 6b0731c..d377d3f 100644
                  bottomNavigationVisible = bottomNavigationOccupiesSpace,
                  navigationClearance = contentInsets.navigationClearance,
                  safeBottomInset = safeBottomInset,
-@@ -508,6 +568,8 @@ private class AppContentArguments(
+@@ -508,6 +570,8 @@ private class AppContentArguments(
      val searchActive: Boolean,
      val searchBarScrollConnection: NestedScrollConnection,
      val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -166,7 +179,7 @@ index 6b0731c..d377d3f 100644
  )
  
  @OptIn(ExperimentalMaterial3Api::class)
-@@ -526,6 +588,8 @@ private fun AppContent(
+@@ -526,6 +590,8 @@ private fun AppContent(
      searchActive: Boolean,
      searchBarScrollConnection: NestedScrollConnection,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -175,7 +188,7 @@ index 6b0731c..d377d3f 100644
      modifier: Modifier = Modifier,
  ) {
      val helper = LocalHelper.current
-@@ -660,6 +724,8 @@ private fun AppContent(
+@@ -660,6 +726,8 @@ private fun AppContent(
              contentPadding = contentPadding,
              showBottomEdgeBlur = showBottomEdgeBlur,
              onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
@@ -184,6 +197,27 @@ index 6b0731c..d377d3f 100644
              modifier = Modifier
                  .fillMaxWidth()
                  .weight(1f)
+@@ -667,13 +735,20 @@ private fun AppContent(
+         )
+     }
+         if (!showContextualTopBar && !showSearchBar && !searchActive) {
++            // The search button is fixed on screen, so fade it out while pages slide under it.
++            val searchButtonAlpha = animateFloatAsState(
++                targetValue = if (swipeController.isSwiping) 0f else 1f,
++                label = "search-button-alpha",
++            )
+             IconButton(
+                 onClick = {
+                     coroutineScope.launch {
+                         searchBarState.animateToExpanded()
+                     }
+                 },
++                enabled = !swipeController.isSwiping,
+                 modifier = Modifier
++                    .graphicsLayer { alpha = searchButtonAlpha.value }
+                     .align(Alignment.TopEnd)
+                     .padding(
+                         top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(),
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 index 66999a3..ece71b1 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
@@ -243,10 +277,10 @@ index 42f6433..408c48f 100644
          playlistScreen(
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c49..9b611b7 100644
+index 5de3c49..a1aa1c5 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -2,10 +2,29 @@ package com.m3u.smartphone.ui.common
+@@ -2,10 +2,37 @@ package com.m3u.smartphone.ui.common
  
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
@@ -256,18 +290,26 @@ index 5de3c49..9b611b7 100644
  import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.pager.HorizontalPager
 +import androidx.compose.foundation.pager.rememberPagerState
++import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.material3.MaterialTheme
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.CompositionLocalProvider
 +import androidx.compose.runtime.DisposableEffect
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.Stable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
 +import androidx.compose.runtime.remember
 +import androidx.compose.runtime.rememberUpdatedState
 +import androidx.compose.runtime.saveable.Saver
++import androidx.compose.runtime.setValue
 +import androidx.compose.runtime.snapshotFlow
  import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clipToBounds
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.unit.dp
 +import androidx.lifecycle.Lifecycle
 +import androidx.lifecycle.LifecycleEventObserver
 +import androidx.lifecycle.LifecycleOwner
@@ -276,11 +318,12 @@ index 5de3c49..9b611b7 100644
  import androidx.navigation.NavGraphBuilder
  import androidx.navigation.compose.composable
  import com.m3u.data.database.model.Playlist
-@@ -15,6 +34,43 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
+@@ -15,6 +42,53 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
  import com.m3u.smartphone.ui.material.components.Destination
  import com.m3u.smartphone.ui.material.ktx.Edge
  import com.m3u.smartphone.ui.material.ktx.blurEdge
 +import kotlinx.coroutines.channels.Channel
++import kotlin.math.absoluteValue
 +
 +/**
 + * Route that hosts Home / Favourite / Setting inside one horizontal pager.
@@ -301,6 +344,10 @@ index 5de3c49..9b611b7 100644
 +    /** Logical page (index into [Destination.entries]) the pager last settled on. */
 +    var page: Int = initialPage
 +
++    /** True while the pager is being dragged or animating; used to hide fixed overlays. */
++    var isSwiping: Boolean by mutableStateOf(false)
++        internal set
++
 +    internal val requests = Channel<Int>(Channel.CONFLATED)
 +
 +    /** Animate the pager to [index] (index into [Destination.entries]) by the shortest way round. */
@@ -317,10 +364,15 @@ index 5de3c49..9b611b7 100644
 +// The pager is "circular": it has a huge virtual page count and maps virtual page -> destination
 +// with `page % size`, starting in the middle so there is plenty of room either way.
 +private const val VIRTUAL_PAGES_PER_DESTINATION = 100_000
++
++private val SWIPE_PAGE_SPACING = 16.dp
++private val SWIPE_PAGE_CORNER = 28.dp
++private const val SWIPE_PAGE_SCALE_LOSS = 0.06f
++private const val SWIPE_PAGE_DIM = 0.35f
  
  fun NavGraphBuilder.rootGraph(
      contentPadding: PaddingValues,
-@@ -24,75 +80,204 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,75 +98,239 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -413,6 +465,12 @@ index 5de3c49..9b611b7 100644
 +        snapshotFlow { pagerState.settledPage }
 +            .collect { controller.page = Math.floorMod(it, size) }
 +    }
++    LaunchedEffect(pagerState, controller) {
++        snapshotFlow { pagerState.isScrollInProgress }.collect { controller.isSwiping = it }
++    }
++    DisposableEffect(controller) {
++        onDispose { controller.isSwiping = false }
++    }
 +    // Controller -> pager: one-shot requests (e.g. "open Setting > Playlists").
 +    LaunchedEffect(pagerState, controller) {
 +        for (index in controller.requests) {
@@ -426,18 +484,47 @@ index 5de3c49..9b611b7 100644
 +    HorizontalPager(
 +        state = pagerState,
 +        userScrollEnabled = userScrollEnabled(),
++        pageSpacing = SWIPE_PAGE_SPACING,
 +        // Default (unique per virtual page) keys: reusing a key for two pages is a crash risk.
 +        modifier = Modifier.fillMaxSize(),
 +    ) { page ->
 +        // Only the settled page is RESUMED. A neighbour that is being dragged in stays STARTED,
 +        // so screens that publish global `Metadata` on resume don't fight each other mid-swipe.
 +        SwipePageLifecycle(active = pagerState.settledPage == page) {
-+            // Opaque, clipped page so neighbouring pages never bleed through or draw over
-+            // each other while swiping.
++            // Each page is an opaque card. The further a page is from the centre it shrinks,
++            // dims and rounds its corners (with a thin outline), so neighbouring pages read as
++            // separate pages instead of one wide screen. All offset reads happen in the
++            // graphics/draw phase, so swiping causes no recomposition.
++            val outlineColor = MaterialTheme.colorScheme.outlineVariant
 +            Box(
 +                modifier = Modifier
 +                    .fillMaxSize()
-+                    .clipToBounds()
++                    .graphicsLayer {
++                        val distance = pagerState.getOffsetDistanceInPages(page)
++                            .absoluteValue
++                            .coerceIn(0f, 1f)
++                        val scale = 1f - SWIPE_PAGE_SCALE_LOSS * distance
++                        scaleX = scale
++                        scaleY = scale
++                        alpha = 1f - SWIPE_PAGE_DIM * distance
++                        shape = RoundedCornerShape(SWIPE_PAGE_CORNER.toPx() * distance)
++                        clip = true
++                    }
++                    .drawWithContent {
++                        drawContent()
++                        val distance = pagerState.getOffsetDistanceInPages(page)
++                            .absoluteValue
++                            .coerceIn(0f, 1f)
++                        if (distance > 0f) {
++                            val corner = SWIPE_PAGE_CORNER.toPx() * distance
++                            drawRoundRect(
++                                color = outlineColor,
++                                cornerRadius = CornerRadius(corner, corner),
++                                style = Stroke(width = 1.dp.toPx()),
++                                alpha = distance,
++                            )
++                        }
++                    }
 +                    .background(MaterialTheme.colorScheme.background),
 +            ) {
 +            RootDestinationContent(
