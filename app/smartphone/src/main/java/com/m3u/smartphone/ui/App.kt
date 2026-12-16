@@ -16,6 +16,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.isImeVisible
@@ -126,6 +128,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private val SEARCH_BAR_HIDE_DISTANCE = 24.dp
 private val SEARCH_BAR_SHOW_DISTANCE = 96.dp
@@ -188,6 +191,7 @@ private fun AppImpl(
     }
 
     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
+    val swipeNavigation by preferenceOf(PreferencesKeys.SWIPE_NAVIGATION)
     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
     val entry by navController.currentBackStackEntryAsState()
     val currentDestination by remember(entry) {
@@ -198,11 +202,15 @@ private fun AppImpl(
     val isRootPlaylistConfiguration =
         entry?.destination?.route ==
             PlaylistConfigurationNavigation.PLAYLIST_CONFIGURATION_ROUTE
-    val navigationMode = resolveAppNavigationMode(
-        with(density) {
-            LocalWindowInfo.current.containerSize.width.toDp()
-        },
-    )
+    val navigationMode = if (swipeNavigation) {
+        AppNavigationMode.BottomOverlay
+    } else {
+        resolveAppNavigationMode(
+            with(density) {
+                LocalWindowInfo.current.containerSize.width.toDp()
+            },
+        )
+    }
     val searchActive = searchBarState.currentValue != SearchBarValue.Collapsed ||
         searchBarState.targetValue != SearchBarValue.Collapsed
     val imeVisible = WindowInsets.isImeVisible
@@ -222,7 +230,7 @@ private fun AppImpl(
     }
     val isTopLevelRoute = currentDestination != null &&
         currentDestination != Destination.Setting && !nestedDetailVisible
-    val showBottomNavigation = shouldShowBottomNavigation(
+    val showBottomNavigation = !swipeNavigation && shouldShowBottomNavigation(
         mode = navigationMode,
         isTopLevelRoute = isTopLevelRoute && (navigationVisible || searchActive || imeVisible),
         isSearchActive = searchActive,
@@ -323,6 +331,8 @@ private fun AppImpl(
                 showSearchBar = arguments.showSearchBar,
                 searchActive = arguments.searchActive,
                 searchBarScrollConnection = arguments.searchBarScrollConnection,
+                onSwipePage = arguments.onSwipePage,
+                swipeNavigation = arguments.swipeNavigation,
                 onNestedDetailVisibilityChanged =
                     arguments.onNestedDetailVisibilityChanged,
             )
@@ -340,6 +350,15 @@ private fun AppImpl(
         showSearchBar = searchActive,
         searchActive = searchActive,
         searchBarScrollConnection = searchBarScrollConnection,
+        onSwipePage = {
+            val target = if (currentDestination == Destination.Favorite) {
+                Destination.Foryou
+            } else {
+                Destination.Favorite
+            }
+            navigateToDestination(target)
+        },
+        swipeNavigation = swipeNavigation && isTopLevelRoute,
         showContextualTopBar = shouldShowContextualTopBar(
             isRootPlaylistConfiguration = isRootPlaylistConfiguration,
             isNestedDetailVisible = nestedDetailVisible,
@@ -511,6 +530,8 @@ private class AppContentArguments(
     val showSearchBar: Boolean,
     val searchActive: Boolean,
     val searchBarScrollConnection: NestedScrollConnection,
+    val onSwipePage: () -> Unit,
+    val swipeNavigation: Boolean,
     val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
 )
 
@@ -530,6 +551,8 @@ private fun AppContent(
     showSearchBar: Boolean,
     searchActive: Boolean,
     searchBarScrollConnection: NestedScrollConnection,
+    onSwipePage: () -> Unit,
+    swipeNavigation: Boolean,
     onNestedDetailVisibilityChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -668,7 +691,23 @@ private fun AppContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .nestedScroll(searchBarScrollConnection),
+                .nestedScroll(searchBarScrollConnection)
+                .pointerInput(swipeNavigation, navController.currentBackStackEntry) {
+                    if (swipeNavigation) {
+                        var horizontalDistance = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, dragAmount ->
+                                horizontalDistance += dragAmount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                if (abs(horizontalDistance) >= 72f) onSwipePage()
+                                horizontalDistance = 0f
+                            },
+                            onDragCancel = { horizontalDistance = 0f },
+                        )
+                    }
+                },
         )
     }
         if (!showContextualTopBar && !showSearchBar && !searchActive) {
@@ -681,18 +720,6 @@ private fun AppContent(
                         end = 8.dp,
                     ),
             ) {
-                IconButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            searchBarState.animateToExpanded()
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = stringResource(string.ui_search_placeholder),
-                    )
-                }
                 if (showSettingsAction) {
                     IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
                         Icon(
