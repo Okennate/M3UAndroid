@@ -1,5 +1,5 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 6b0731c..eb5f56e 100644
+index 6b0731c..85a96d0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 @@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
@@ -197,27 +197,60 @@ index 6b0731c..eb5f56e 100644
              modifier = Modifier
                  .fillMaxWidth()
                  .weight(1f)
-@@ -667,13 +735,20 @@ private fun AppContent(
+@@ -667,7 +735,8 @@ private fun AppContent(
          )
      }
          if (!showContextualTopBar && !showSearchBar && !searchActive) {
-+            // The search button is fixed on screen, so fade it out while pages slide under it.
-+            val searchButtonAlpha = animateFloatAsState(
-+                targetValue = if (swipeController.isSwiping) 0f else 1f,
-+                label = "search-button-alpha",
-+            )
-             IconButton(
+-            IconButton(
++            SwipeAwareSearchButton(
++                controller = swipeController,
                  onClick = {
                      coroutineScope.launch {
                          searchBarState.animateToExpanded()
-                     }
-                 },
-+                enabled = !swipeController.isSwiping,
-                 modifier = Modifier
-+                    .graphicsLayer { alpha = searchButtonAlpha.value }
-                     .align(Alignment.TopEnd)
-                     .padding(
+@@ -679,16 +748,37 @@ private fun AppContent(
                          top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(),
+                         end = 8.dp,
+                     ),
+-            ) {
+-                Icon(
+-                    imageVector = Icons.Default.Search,
+-                    contentDescription = stringResource(string.ui_search_placeholder),
+-                )
+-            }
++            )
+         }
+     }
+ }
+ 
++/**
++ * The search button is fixed on screen, so it fades out while pages slide under it.
++ * It lives in its own composable so that reading [SwipeRootController.isSwiping] only
++ * recomposes this button, never the whole content area / NavHost (which would stutter swipes).
++ */
++@Composable
++private fun SwipeAwareSearchButton(
++    controller: SwipeRootController,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    val searchAlpha = animateFloatAsState(
++        targetValue = if (controller.isSwiping) 0f else 1f,
++        label = "search-button-alpha",
++    )
++    IconButton(
++        onClick = onClick,
++        modifier = modifier.graphicsLayer { alpha = searchAlpha.value },
++    ) {
++        Icon(
++            imageVector = Icons.Default.Search,
++            contentDescription = stringResource(string.ui_search_placeholder),
++        )
++    }
++}
++
+ @Composable
+ private fun AppUtilityLayer(
+     remoteControlVisible: Boolean,
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
 index 66999a3..ece71b1 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
@@ -277,10 +310,10 @@ index 42f6433..408c48f 100644
          playlistScreen(
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c49..a1aa1c5 100644
+index 5de3c49..065c9c5 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -2,10 +2,37 @@ package com.m3u.smartphone.ui.common
+@@ -2,10 +2,38 @@ package com.m3u.smartphone.ui.common
  
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
@@ -307,6 +340,7 @@ index 5de3c49..a1aa1c5 100644
  import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.drawWithContent
 +import androidx.compose.ui.geometry.CornerRadius
++import androidx.compose.ui.graphics.CompositingStrategy
 +import androidx.compose.ui.graphics.drawscope.Stroke
 +import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.unit.dp
@@ -318,11 +352,13 @@ index 5de3c49..a1aa1c5 100644
  import androidx.navigation.NavGraphBuilder
  import androidx.navigation.compose.composable
  import com.m3u.data.database.model.Playlist
-@@ -15,6 +42,53 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
+@@ -15,6 +43,58 @@ import com.m3u.smartphone.ui.business.setting.SettingRoute
  import com.m3u.smartphone.ui.material.components.Destination
  import com.m3u.smartphone.ui.material.ktx.Edge
  import com.m3u.smartphone.ui.material.ktx.blurEdge
 +import kotlinx.coroutines.channels.Channel
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.filter
 +import kotlin.math.absoluteValue
 +
 +/**
@@ -365,6 +401,9 @@ index 5de3c49..a1aa1c5 100644
 +// with `page % size`, starting in the middle so there is plenty of room either way.
 +private const val VIRTUAL_PAGES_PER_DESTINATION = 100_000
 +
++private const val REST_OFFSET_TOLERANCE = 0.001f
++private const val REST_CHECK_DELAY_MILLIS = 150L
++
 +private val SWIPE_PAGE_SPACING = 16.dp
 +private val SWIPE_PAGE_CORNER = 28.dp
 +private const val SWIPE_PAGE_SCALE_LOSS = 0.06f
@@ -372,7 +411,7 @@ index 5de3c49..a1aa1c5 100644
  
  fun NavGraphBuilder.rootGraph(
      contentPadding: PaddingValues,
-@@ -24,75 +98,239 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,75 +104,262 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -471,6 +510,25 @@ index 5de3c49..a1aa1c5 100644
 +    DisposableEffect(controller) {
 +        onDispose { controller.isSwiping = false }
 +    }
++    // Safety net: a pager must never rest between two pages. If it does (a drag cancelled
++    // half-way by a recomposition, a state restored mid-swipe, ...), settle it onto the nearest
++    // page. The short delay lets a fling that is about to start begin first, so fast swipes
++    // keep their velocity and still advance a page.
++    LaunchedEffect(pagerState) {
++        snapshotFlow {
++            !pagerState.isScrollInProgress &&
++                pagerState.currentPageOffsetFraction.absoluteValue > REST_OFFSET_TOLERANCE
++        }
++            .filter { it }
++            .collect {
++                delay(REST_CHECK_DELAY_MILLIS)
++                if (!pagerState.isScrollInProgress &&
++                    pagerState.currentPageOffsetFraction.absoluteValue > REST_OFFSET_TOLERANCE
++                ) {
++                    pagerState.animateScrollToPage(pagerState.currentPage)
++                }
++            }
++    }
 +    // Controller -> pager: one-shot requests (e.g. "open Setting > Playlists").
 +    LaunchedEffect(pagerState, controller) {
 +        for (index in controller.requests) {
@@ -485,6 +543,8 @@ index 5de3c49..a1aa1c5 100644
 +        state = pagerState,
 +        userScrollEnabled = userScrollEnabled(),
 +        pageSpacing = SWIPE_PAGE_SPACING,
++        // Only ever recycle a page's composition for the same destination.
++        contentType = { destinations[it % size] },
 +        // Default (unique per virtual page) keys: reusing a key for two pages is a crash risk.
 +        modifier = Modifier.fillMaxSize(),
 +    ) { page ->
@@ -507,6 +567,8 @@ index 5de3c49..a1aa1c5 100644
 +                        scaleX = scale
 +                        scaleY = scale
 +                        alpha = 1f - SWIPE_PAGE_DIM * distance
++                        // Cheap alpha: no off-screen buffer per page per frame.
++                        compositingStrategy = CompositingStrategy.ModulateAlpha
 +                        shape = RoundedCornerShape(SWIPE_PAGE_CORNER.toPx() * distance)
 +                        clip = true
 +                    }
