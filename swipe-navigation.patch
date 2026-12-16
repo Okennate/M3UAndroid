@@ -123,7 +123,7 @@ index 6b0731c..85a96d0 100644
              )
          }
      }
-@@ -331,10 +379,16 @@ private fun AppImpl(
+@@ -331,7 +379,16 @@ private fun AppImpl(
          channels = channels,
          searchBarState = searchBarState,
          textFieldState = textFieldState,
