@@ -1,5 +1,5 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 6b0731c..93f28cf 100644
+index 6b0731c..d377d3f 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 @@ -71,6 +71,7 @@ import androidx.compose.runtime.movableContentOf
@@ -53,14 +53,17 @@ index 6b0731c..93f28cf 100644
          mode = navigationMode,
          isTopLevelRoute = isTopLevelRoute && (searchBarVisible || searchActive || imeVisible),
          isSearchActive = searchActive,
-@@ -290,13 +306,38 @@ private fun AppImpl(
+@@ -290,13 +306,41 @@ private fun AppImpl(
          snapshotFlow { textFieldState.text.toString() }.collect(onSearchQuery)
      }
  
 +    // Keep the NavHost in sync with the "swipe navigation" setting: swipe mode uses a single
 +    // pager route, normal mode uses the individual Home / Favourite / Setting routes.
-+    LaunchedEffect(swipeNavigation, currentRoute) {
++    LaunchedEffect(swipeNavigation, currentRoute, nestedDetailVisible) {
 +        val route = currentRoute ?: return@LaunchedEffect
++        // Never rebuild the screen under the user while a sub-page (e.g. Setting > Optional) is
++        // open: the switch happens as soon as that sub-page is closed.
++        if (nestedDetailVisible) return@LaunchedEffect
 +        val rootDestination = Destination.of(route)
 +        if (swipeNavigation && rootDestination != null) {
 +            swipeController.page = rootDestination.ordinal
@@ -97,7 +100,7 @@ index 6b0731c..93f28cf 100644
      val navigateToChannel: () -> Unit = {
          if (!zappingMode || !PlayerActivity.isInPipMode) {
              val options = ActivityOptions.makeCustomAnimation(context, 0, 0)
-@@ -323,6 +364,8 @@ private fun AppImpl(
+@@ -323,6 +367,8 @@ private fun AppImpl(
                  searchBarScrollConnection = arguments.searchBarScrollConnection,
                  onNestedDetailVisibilityChanged =
                      arguments.onNestedDetailVisibilityChanged,
@@ -106,7 +109,7 @@ index 6b0731c..93f28cf 100644
              )
          }
      }
-@@ -331,7 +374,13 @@ private fun AppImpl(
+@@ -331,7 +377,13 @@ private fun AppImpl(
          channels = channels,
          searchBarState = searchBarState,
          textFieldState = textFieldState,
@@ -121,7 +124,7 @@ index 6b0731c..93f28cf 100644
          navigateToChannel = navigateToChannel,
          contentPadding = contentInsets.contentPadding,
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
-@@ -343,6 +392,8 @@ private fun AppImpl(
+@@ -343,6 +395,8 @@ private fun AppImpl(
              isNestedDetailVisible = nestedDetailVisible,
          ),
          onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
@@ -130,7 +133,7 @@ index 6b0731c..93f28cf 100644
      )
  
      Box(
-@@ -403,7 +454,11 @@ private fun AppImpl(
+@@ -403,7 +457,11 @@ private fun AppImpl(
                              )
                          }
                      },
@@ -143,7 +146,7 @@ index 6b0731c..93f28cf 100644
                      modifier = Modifier.fillMaxSize(),
                  ) {
                      Box(
-@@ -430,7 +485,9 @@ private fun AppImpl(
+@@ -430,7 +488,9 @@ private fun AppImpl(
  
          if (navigationMode == AppNavigationMode.BottomOverlay) {
              AppUtilityLayer(
@@ -154,7 +157,7 @@ index 6b0731c..93f28cf 100644
                  bottomNavigationVisible = bottomNavigationOccupiesSpace,
                  navigationClearance = contentInsets.navigationClearance,
                  safeBottomInset = safeBottomInset,
-@@ -508,6 +565,8 @@ private class AppContentArguments(
+@@ -508,6 +568,8 @@ private class AppContentArguments(
      val searchActive: Boolean,
      val searchBarScrollConnection: NestedScrollConnection,
      val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -163,7 +166,7 @@ index 6b0731c..93f28cf 100644
  )
  
  @OptIn(ExperimentalMaterial3Api::class)
-@@ -526,6 +585,8 @@ private fun AppContent(
+@@ -526,6 +588,8 @@ private fun AppContent(
      searchActive: Boolean,
      searchBarScrollConnection: NestedScrollConnection,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -172,7 +175,7 @@ index 6b0731c..93f28cf 100644
      modifier: Modifier = Modifier,
  ) {
      val helper = LocalHelper.current
-@@ -660,6 +721,8 @@ private fun AppContent(
+@@ -660,6 +724,8 @@ private fun AppContent(
              contentPadding = contentPadding,
              showBottomEdgeBlur = showBottomEdgeBlur,
              onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
@@ -240,7 +243,7 @@ index 42f6433..408c48f 100644
          playlistScreen(
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c49..f8d69ca 100644
+index 5de3c49..cc271f0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 @@ -4,8 +4,24 @@ import androidx.compose.animation.fadeIn
@@ -312,7 +315,7 @@ index 5de3c49..f8d69ca 100644
  
  fun NavGraphBuilder.rootGraph(
      contentPadding: PaddingValues,
-@@ -24,75 +77,196 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,75 +77,195 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -418,8 +421,7 @@ index 5de3c49..f8d69ca 100644
 +    HorizontalPager(
 +        state = pagerState,
 +        userScrollEnabled = userScrollEnabled(),
-+        // Stable per destination so scroll positions survive wrapping round the circle.
-+        key = { it % size },
++        // Default (unique per virtual page) keys: reusing a key for two pages is a crash risk.
 +        modifier = Modifier.fillMaxSize(),
 +    ) { page ->
 +        // Only the settled page is RESUMED. A neighbour that is being dragged in stays STARTED,
