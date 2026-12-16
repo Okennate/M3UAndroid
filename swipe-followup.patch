@@ -352,6 +352,9 @@ index 5de3c499..de349eb9 100644
 -                        )
 -                    } else {
 -                        Modifier
+-                    },
+-                ),
+-        )
 +        val settingModifier = Modifier
 +            .fillMaxSize()
 +            .then(
