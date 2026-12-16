@@ -147,6 +147,8 @@
     <string name="feat_setting_appearance_hint_edit_color">long press to edit color</string>
     <string name="feat_setting_theme_parchment">Parchment</string>
     <string name="feat_setting_theme_ink">Ink</string>
+    <string name="feat_setting_swipe_navigation">swipe navigation</string>
+    <string name="feat_setting_swipe_navigation_description">swipe between Home and Favourites; hide the navigation bar</string>
     <string name="feat_setting_tunneling">tunneling mode</string>
     <string name="feat_setting_tunneling_description">improve playback of 4K/HDR content</string>
     <string name="feat_setting_video_quality">video quality</string>
