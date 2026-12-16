@@ -1,10 +1,10 @@
 pluginManagement {
     includeBuild("native-load-gradle-plugin")
     repositories {
-        gradlePluginPortal()
+        // Resolve published artifacts from their canonical repositories first.
         google()
         mavenCentral()
-        maven("https://plugins.gradle.org/m2/")
+        gradlePluginPortal()
     }
 }
 includeBuild("parser")
@@ -14,7 +14,6 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io")
-        maven("https://plugins.gradle.org/m2/")
     }
 }
 rootProject.name = "M3U"
