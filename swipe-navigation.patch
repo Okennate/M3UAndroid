@@ -123,7 +123,7 @@ index 6b0731c..85a96d0 100644
              )
          }
      }
-@@ -331,7 +379,16 @@ private fun AppImpl(
+@@ -331,10 +379,16 @@ private fun AppImpl(
          channels = channels,
          searchBarState = searchBarState,
          textFieldState = textFieldState,
@@ -138,9 +138,10 @@ index 6b0731c..85a96d0 100644
          navigateToChannel = navigateToChannel,
          contentPadding = contentInsets.contentPadding,
          showBottomEdgeBlur = shouldShowBottomEdgeBlur(navigationMode),
+-        showSearchBar = searchActive,
 +        showSearchBar = searchActive || currentDestination == Destination.Setting,
-+        searchActive = searchActive,
-+        searchBarScrollConnection = searchBarScrollConnection,
+         searchActive = searchActive,
+         searchBarScrollConnection = searchBarScrollConnection,
 @@ -343,6 +397,8 @@ private fun AppImpl(
              isNestedDetailVisible = nestedDetailVisible,
          ),
