@@ -217,10 +217,10 @@ index 42f64336..3df1e1ee 100644
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 new file mode 100644
-index 00000000..2036cacd
+index 00000000..a71d344c
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,105 @@
 +package com.m3u.smartphone.ui.common
 +
 +import androidx.compose.animation.core.FastOutSlowInEasing
@@ -246,18 +246,23 @@ index 00000000..2036cacd
 +import kotlinx.coroutines.launch
 +import kotlin.math.abs
 +
-+/** Fraction of the width the page must be dragged to change page on release. */
-+private const val COMMIT_FRACTION = 0.18f
++/** Drag distance (fraction of the width) past which releasing changes the page. */
++private const val COMMIT_FRACTION = 0.15f
 +
-+private const val SLIDE_MILLIS = 180
++/** The page follows the finger up to this fraction of the width, then stops. */
++private const val MAX_SHIFT_FRACTION = 0.4f
++
++private const val GLIDE_MILLIS = 220
 +
 +/**
-+ * Simple pager-style swipe: the page moves exactly with your finger.
++ * Swipe that follows your finger, with a crossfade for the page change.
 + *
-+ * - Release past ~18% of the width: the page slides off, the page changes, and the new page
-+ *   slides in from the other side.
-+ * - Release before that: the page slides straight back.
-+ * - Plain tweens only: no bounce, no spring, no fade, no resistance.
++ * - While dragging, the page moves 1:1 with the finger (no fade, no resistance, no bounce).
++ * - Release past ~15% of the width: the page changes right away using the NavHost's normal
++ *   crossfade, and the content glides back to rest while it fades. Nothing slides off-screen
++ *   and nothing re-enters, so there is no jump or flicker.
++ * - Release before that: the page glides back, no page change.
++ * - Plain tween only: no spring, no overshoot.
 + * - Vertical scrolling and children that consume horizontal drags still work.
 + *
 + * @param onSwipePage `next` is true when the finger moved left.
@@ -277,55 +282,48 @@ index 00000000..2036cacd
 +    return this
 +        .pointerInput(Unit) {
 +            coroutineScope {
-+                var settle: Job? = null
++                var glide: Job? = null
 +                awaitEachGesture {
 +                    val down = awaitFirstDown(requireUnconsumed = false)
-+                    // Grabbing the page mid-slide: stop and continue from where it is.
-+                    settle?.cancel()
++                    // Grabbing the page mid-glide: stop and continue from where it is.
++                    glide?.cancel()
 +                    val width = size.width.toFloat()
++                    val maxShift = width * MAX_SHIFT_FRACTION
 +                    var raw = dragX
 +
 +                    val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
 +                        raw += overSlop
-+                        dragX = raw.coerceIn(-width, width)
++                        dragX = raw.coerceIn(-maxShift, maxShift)
 +                        change.consume()
 +                    }
 +                    if (first == null) {
 +                        val from = dragX
-+                        if (from != 0f) settle = launch { slideTo(from, 0f) { dragX = it } }
++                        if (from != 0f) glide = launch { glideTo(from, 0f) { dragX = it } }
 +                        return@awaitEachGesture
 +                    }
 +
 +                    val lifted = horizontalDrag(first.id) { change ->
 +                        raw += change.positionChange().x
-+                        dragX = raw.coerceIn(-width, width)
++                        dragX = raw.coerceIn(-maxShift, maxShift)
 +                        change.consume()
 +                    }
 +
-+                    val next = raw < 0f
 +                    val commit = lifted && abs(raw) > width * COMMIT_FRACTION
 +                    val from = dragX
-+                    settle = launch {
-+                        if (commit) {
-+                            val exitTo = if (next) -width else width
-+                            slideTo(from, exitTo) { dragX = it }
-+                            currentOnSwipePage(next)
-+                            slideTo(-exitTo, 0f) { dragX = it }
-+                        } else {
-+                            slideTo(from, 0f) { dragX = it }
-+                        }
-+                    }
++                    // Change page immediately (crossfade runs) and glide the content to rest.
++                    if (commit) currentOnSwipePage(raw < 0f)
++                    glide = launch { glideTo(from, 0f) { dragX = it } }
 +                }
 +            }
 +        }
 +        .graphicsLayer { translationX = dragX }
 +}
 +
-+private suspend fun slideTo(from: Float, to: Float, onValue: (Float) -> Unit) {
++private suspend fun glideTo(from: Float, to: Float, onValue: (Float) -> Unit) {
 +    animate(
 +        initialValue = from,
 +        targetValue = to,
-+        animationSpec = tween(SLIDE_MILLIS, easing = FastOutSlowInEasing),
++        animationSpec = tween(GLIDE_MILLIS, easing = FastOutSlowInEasing),
 +    ) { value, _ -> onValue(value) }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
