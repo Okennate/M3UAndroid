@@ -16,13 +16,91 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout
+      # The swipe code lives on this branch, not on master.
+      - name: Checkout swipe navigation base
         uses: actions/checkout@v4
         with:
+          ref: swipe-navigation-settings
           submodules: recursive
 
-      - name: Apply swipe follow-up patch
-        run: git apply swipe-followup.patch
+      # The follow-up patch is stored on master next to this workflow.
+      - name: Retrieve follow-up patch from master
+        run: |
+          git fetch origin master --depth=1
+          git show FETCH_HEAD:swipe-followup.patch > swipe-followup.patch
+          test -s swipe-followup.patch
+
+      - name: Apply follow-up patch
+        run: |
+          git apply --check swipe-followup.patch
+          git apply swipe-followup.patch
+
+      - name: Fix parser plugin repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("parser/settings.gradle.kts")
+          if not settings.is_file():
+              raise SystemExit("parser/settings.gradle.kts is missing; submodule checkout failed")
+
+          content = settings.read_text()
+          old = """pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }"""
+          new = """pluginManagement {
+              repositories {
+                  maven("https://packages.jetbrains.team/maven/p/kt/dev")
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }"""
+
+          if new in content:
+              print("Parser plugin repositories are already corrected.")
+          elif old in content:
+              settings.write_text(content.replace(old, new, 1))
+              print("Updated parser plugin repositories.")
+          else:
+              print("::warning::Unexpected parser/settings.gradle.kts content; leaving it unchanged.")
+          PY
+
+      - name: Fix native-load plugin repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("native-load-gradle-plugin/settings.gradle.kts")
+          if not settings.is_file():
+              raise SystemExit("native-load-gradle-plugin/settings.gradle.kts is missing; submodule checkout failed")
+
+          content = settings.read_text()
+          old = """pluginManagement {
+              repositories {
+                  gradlePluginPortal()
+                  google()
+                  mavenCentral()
+              }
+          }"""
+          new = """pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }"""
+
+          if new in content:
+              print("native-load plugin repositories are already corrected.")
+          elif old in content:
+              settings.write_text(content.replace(old, new, 1))
+              print("Updated native-load plugin repositories.")
+          else:
+              print("::warning::Unexpected native-load-gradle-plugin/settings.gradle.kts content; leaving it unchanged.")
+          PY
 
       - name: Setup JDK
         uses: actions/setup-java@v4
@@ -32,6 +110,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
 
       - name: Restore signing key
         env:
@@ -40,6 +120,8 @@ jobs:
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             mkdir -p ~/.android
             echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret not set - APK will get a new signature every build"
           fi
 
       - name: Build smartphone release APK
