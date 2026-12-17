@@ -217,10 +217,10 @@ index 42f64336..3df1e1ee 100644
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 new file mode 100644
-index 00000000..2036cacd
+index 00000000..46738ac8
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,129 @@
 +package com.m3u.smartphone.ui.common
 +
 +import androidx.compose.animation.core.FastOutSlowInEasing
@@ -236,6 +236,7 @@ index 00000000..2036cacd
 +import androidx.compose.runtime.mutableFloatStateOf
 +import androidx.compose.runtime.remember
 +import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.runtime.withFrameNanos
 +import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.graphicsLayer
@@ -250,6 +251,15 @@ index 00000000..2036cacd
 +private const val COMMIT_FRACTION = 0.18f
 +
 +private const val SLIDE_MILLIS = 180
++
++/**
++ * True only while a swipe is changing the page, so the NavHost skips its crossfade and the
++ * slide is the only animation. Navigation from the dock or buttons keeps the normal fade.
++ */
++object PageSwipeTransition {
++    @Volatile
++    var active: Boolean = false
++}
 +
 +/**
 + * Simple pager-style swipe: the page moves exactly with your finger.
@@ -309,8 +319,20 @@ index 00000000..2036cacd
 +                        if (commit) {
 +                            val exitTo = if (next) -width else width
 +                            slideTo(from, exitTo) { dragX = it }
-+                            currentOnSwipePage(next)
-+                            slideTo(-exitTo, 0f) { dragX = it }
++                            // The page is fully off-screen now. Switch page instantly (no
++                            // crossfade), park the new page on the opposite edge, wait until it
++                            // has really been composed, then slide it in. This is what keeps
++                            // the old page from flashing back in.
++                            PageSwipeTransition.active = true
++                            try {
++                                currentOnSwipePage(next)
++                                dragX = -exitTo
++                                withFrameNanos { }
++                                withFrameNanos { }
++                                slideTo(-exitTo, 0f) { dragX = it }
++                            } finally {
++                                PageSwipeTransition.active = false
++                            }
 +                        } else {
 +                            slideTo(from, 0f) { dragX = it }
 +                        }
@@ -329,11 +351,14 @@ index 00000000..2036cacd
 +    ) { value, _ -> onValue(value) }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c499..6a6fcce0 100644
+index 5de3c499..c8f9f2f0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -2,16 +2,23 @@ package com.m3u.smartphone.ui.common
+@@ -1,17 +1,26 @@
+ package com.m3u.smartphone.ui.common
  
++import androidx.compose.animation.EnterTransition
++import androidx.compose.animation.ExitTransition
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
 +import androidx.compose.foundation.layout.Column
@@ -356,7 +381,7 @@ index 5de3c499..6a6fcce0 100644
  import com.m3u.smartphone.ui.material.components.Destination
  import com.m3u.smartphone.ui.material.ktx.Edge
  import com.m3u.smartphone.ui.material.ktx.blurEdge
-@@ -24,6 +31,8 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,11 +33,13 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -365,7 +390,25 @@ index 5de3c499..6a6fcce0 100644
  ) {
      composable(
          route = Destination.Foryou.name,
-@@ -78,9 +87,18 @@ fun NavGraphBuilder.rootGraph(
+-        enterTransition = { fadeIn() },
+-        exitTransition = { fadeOut() }
++        enterTransition = { if (PageSwipeTransition.active) EnterTransition.None else fadeIn() },
++        exitTransition = { if (PageSwipeTransition.active) ExitTransition.None else fadeOut() }
+     ) {
+         ForyouRoute(
+             navigateToPlaylist = navigateToPlaylist,
+@@ -52,8 +63,8 @@ fun NavGraphBuilder.rootGraph(
+     }
+     composable(
+         route = Destination.Favorite.name,
+-        enterTransition = { fadeIn() },
+-        exitTransition = { fadeOut() }
++        enterTransition = { if (PageSwipeTransition.active) EnterTransition.None else fadeIn() },
++        exitTransition = { if (PageSwipeTransition.active) ExitTransition.None else fadeOut() }
+     ) {
+         FavoriteRoute(
+             navigateToChannel = navigateToChannel,
+@@ -78,9 +89,18 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
@@ -387,7 +430,7 @@ index 5de3c499..6a6fcce0 100644
              modifier = Modifier
                  .fillMaxSize()
                  .then(
-@@ -93,6 +111,20 @@ fun NavGraphBuilder.rootGraph(
+@@ -93,6 +113,20 @@ fun NavGraphBuilder.rootGraph(
                          Modifier
                      },
                  ),
