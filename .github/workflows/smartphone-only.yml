@@ -45,7 +45,8 @@ jobs:
           fi
 
       - name: Apply follow-up patch
-        run: git apply ./swipe-followup.patch
+        run: git apply swipe-followup.patch
+        
 
       - name: Fix parser Kotlin plugin repositories
         run: |
