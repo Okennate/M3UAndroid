@@ -16,6 +16,19 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: swipe-navigation-settings
+          submodules: recursive
+
+      - name: Apply swipe follow-up patch
+        run: |
+          git fetch origin master --depth=1
+          git show FETCH_HEAD:swipe-followup.patch > swipe-followup.patch
+          git apply --check swipe-followup.patch
+          git apply swipe-followup.patch
+
       - name: Setup JDK
         uses: actions/setup-java@v4
         with:
@@ -24,8 +37,6 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-home-cache-cleanup: true
 
       - name: Restore signing key
         env:
@@ -34,87 +45,15 @@ jobs:
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             mkdir -p ~/.android
             echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
-          else
-            echo "::warning::DEBUG_KEYSTORE_BASE64 secret not set - APK will get a new signature every build"
           fi
-          
-      - name: Apply follow-up patch
-        run: git apply swipe-followup.patch
-
-      - name: Fix parser Kotlin plugin repositories
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          settings = Path("parser/settings.gradle.kts")
-          if not settings.is_file():
-              raise SystemExit("parser/settings.gradle.kts is missing; submodule checkout failed")
-
-          content = settings.read_text()
-          old = """pluginManagement {
-              repositories {
-                  gradlePluginPortal()
-                  mavenCentral()
-              }
-          }"""
-          new = """pluginManagement {
-              repositories {
-                  maven("https://packages.jetbrains.team/maven/p/kt/dev")
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }"""
-
-          if new in content:
-              print("Parser plugin repositories are already corrected.")
-          elif old in content:
-              settings.write_text(content.replace(old, new, 1))
-              print("Updated parser plugin repositories.")
-          else:
-              raise SystemExit("Unexpected parser/settings.gradle.kts content; refusing an unsafe edit.")
-          PY
-
-      - name: Fix native-load plugin repositories
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          settings = Path("native-load-gradle-plugin/settings.gradle.kts")
-          if not settings.is_file():
-              raise SystemExit("native-load-gradle-plugin/settings.gradle.kts is missing; submodule checkout failed")
-
-          content = settings.read_text()
-          old = """pluginManagement {
-              repositories {
-                  gradlePluginPortal()
-                  google()
-                  mavenCentral()
-              }
-          }"""
-          new = """pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }"""
-
-          if new in content:
-              print("native-load plugin repositories are already corrected.")
-          elif old in content:
-              settings.write_text(content.replace(old, new, 1))
-              print("Updated native-load plugin repositories.")
-          else:
-              raise SystemExit("Unexpected native-load-gradle-plugin/settings.gradle.kts content; refusing an unsafe edit.")
-          PY
 
       - name: Build smartphone release APK
         run: ./gradlew :app:smartphone:assembleRelease
 
-      - name: Upload
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: smartphone-apk
+          path: app/smartphone/build/outputs/published-apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
-          path: app/smartphone/build/outputs/published-apk/release/*.apk
