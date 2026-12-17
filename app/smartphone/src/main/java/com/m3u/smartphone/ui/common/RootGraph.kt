@@ -26,9 +26,7 @@ fun NavGraphBuilder.rootGraph(
     onNestedDetailVisibilityChanged: (Boolean) -> Unit,
 ) {
     composable(
-        route = Destination.Foryou.name,
-        enterTransition = { fadeIn() },
-        exitTransition = { fadeOut() }
+        route = Destination.Foryou.name
     ) {
         ForyouRoute(
             navigateToPlaylist = navigateToPlaylist,
@@ -51,9 +49,7 @@ fun NavGraphBuilder.rootGraph(
         )
     }
     composable(
-        route = Destination.Favorite.name,
-        enterTransition = { fadeIn() },
-        exitTransition = { fadeOut() }
+        route = Destination.Favorite.name
     ) {
         FavoriteRoute(
             navigateToChannel = navigateToChannel,
