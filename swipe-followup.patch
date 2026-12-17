@@ -1,5 +1,5 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 3d1a9d87..c76905da 100644
+index 3d1a9d87..c8165a41 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 @@ -16,7 +16,6 @@ import androidx.compose.animation.scaleIn
@@ -85,7 +85,7 @@ index 3d1a9d87..c76905da 100644
          if (!showContextualTopBar && !showSearchBar && !searchActive) {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt
 new file mode 100644
-index 00000000..3f46ac77
+index 00000000..0379952e
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt
 @@ -0,0 +1,58 @@
@@ -148,7 +148,7 @@ index 00000000..3f46ac77
 +    }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
-index 42f64336..e505fa57 100644
+index 42f64336..3df1e1ee 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
 @@ -34,6 +34,7 @@ fun AppNavHost(
@@ -169,7 +169,7 @@ index 42f64336..e505fa57 100644
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 new file mode 100644
-index 00000000..71323711
+index 00000000..c2c1e050
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 @@ -0,0 +1,60 @@
@@ -234,10 +234,10 @@ index 00000000..71323711
 +    }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c499..de349eb9 100644
+index 5de3c499..6a6fcce0 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-@@ -2,16 +2,25 @@ package com.m3u.smartphone.ui.common
+@@ -2,16 +2,23 @@ package com.m3u.smartphone.ui.common
  
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
@@ -247,10 +247,8 @@ index 5de3c499..de349eb9 100644
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.padding
  import androidx.compose.material3.MaterialTheme
-+import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
 +import androidx.compose.runtime.remember
-+import androidx.compose.runtime.setValue
  import androidx.compose.ui.Modifier
 +import androidx.compose.ui.unit.dp
  import androidx.navigation.NavGraphBuilder
@@ -263,7 +261,7 @@ index 5de3c499..de349eb9 100644
  import com.m3u.smartphone.ui.material.components.Destination
  import com.m3u.smartphone.ui.material.ktx.Edge
  import com.m3u.smartphone.ui.material.ktx.blurEdge
-@@ -24,9 +33,11 @@ fun NavGraphBuilder.rootGraph(
+@@ -24,6 +31,8 @@ fun NavGraphBuilder.rootGraph(
      navigateToPlaylistConfiguration: (Playlist) -> Unit,
      showBottomEdgeBlur: Boolean,
      onNestedDetailVisibilityChanged: (Boolean) -> Unit,
@@ -272,47 +270,35 @@ index 5de3c499..de349eb9 100644
  ) {
      composable(
          route = Destination.Foryou.name,
-         enterTransition = { fadeIn() },
-         exitTransition = { fadeOut() }
-     ) {
-@@ -78,21 +89,39 @@ fun NavGraphBuilder.rootGraph(
+@@ -78,9 +87,18 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
 -        SettingRoute(
 -            contentPadding = contentPadding,
 -            onDetailVisibilityChanged = onNestedDetailVisibilityChanged,
--            modifier = Modifier
--                .fillMaxSize()
--                .then(
--                    if (showBottomEdgeBlur) {
--                        Modifier.blurEdge(
--                            edge = Edge.Bottom,
--                            color = MaterialTheme.colorScheme.background,
--                        )
--                    } else {
--                        Modifier
--                    },
--                ),
--        )
 +        // Search bar is always at the top of the first Settings page (hidden only while a
 +        // nested settings detail page is open), regardless of the swipe toggle.
-+        var detailVisible by remember { mutableStateOf(false) }
++        // Stable state + callback: SettingRoute keys effects on the callback identity, so an
++        // inline lambda would be re-created every recomposition and reset this flag.
++        val detailVisible = remember { mutableStateOf(false) }
++        val onDetailVisibilityChanged = remember(onNestedDetailVisibilityChanged) {
++            { visible: Boolean ->
++                detailVisible.value = visible
++                onNestedDetailVisibilityChanged(visible)
++            }
++        }
 +        Column(
-+            modifier = Modifier
-+                .fillMaxSize()
-+                .then(
-+                    if (showBottomEdgeBlur) {
-+                        Modifier.blurEdge(
-+                            edge = Edge.Bottom,
-+                            color = MaterialTheme.colorScheme.background,
-+                        )
-+                    } else {
-+                        Modifier
-+                    },
-+                ),
+             modifier = Modifier
+                 .fillMaxSize()
+                 .then(
+@@ -93,6 +111,20 @@ fun NavGraphBuilder.rootGraph(
+                         Modifier
+                     },
+                 ),
+-        )
 +        ) {
-+            if (!detailVisible) {
++            if (!detailVisible.value) {
 +                SettingsSearchField(
 +                    onClick = onOpenSearch,
 +                    modifier = Modifier
@@ -322,10 +308,7 @@ index 5de3c499..de349eb9 100644
 +            }
 +            SettingRoute(
 +                contentPadding = contentPadding,
-+                onDetailVisibilityChanged = { visible ->
-+                    detailVisible = visible
-+                    onNestedDetailVisibilityChanged(visible)
-+                },
++                onDetailVisibilityChanged = onDetailVisibilityChanged,
 +                modifier = Modifier.weight(1f),
 +            )
 +        }
