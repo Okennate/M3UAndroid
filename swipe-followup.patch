@@ -217,53 +217,48 @@ index 42f64336..3df1e1ee 100644
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 new file mode 100644
-index 00000000..8a17451f
+index 00000000..2036cacd
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,107 @@
 +package com.m3u.smartphone.ui.common
 +
-+import androidx.compose.animation.core.FastOutLinearInEasing
 +import androidx.compose.animation.core.FastOutSlowInEasing
 +import androidx.compose.animation.core.animate
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.gestures.awaitEachGesture
 +import androidx.compose.foundation.gestures.awaitFirstDown
++import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
++import androidx.compose.foundation.gestures.horizontalDrag
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableFloatStateOf
 +import androidx.compose.runtime.remember
-+import androidx.compose.runtime.rememberCoroutineScope
 +import androidx.compose.runtime.rememberUpdatedState
 +import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.graphics.graphicsLayer
-+import androidx.compose.ui.input.pointer.PointerEventPass
 +import androidx.compose.ui.input.pointer.pointerInput
 +import androidx.compose.ui.input.pointer.positionChange
-+import androidx.compose.ui.platform.LocalDensity
-+import androidx.compose.ui.unit.dp
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.coroutineScope
 +import kotlinx.coroutines.launch
 +import kotlin.math.abs
 +
-+private val SWIPE_DISTANCE = 56.dp
++/** Fraction of the width the page must be dragged to change page on release. */
++private const val COMMIT_FRACTION = 0.18f
 +
-+/** How far (fraction of the width) the page slides while changing. */
-+private const val SLIDE_FRACTION = 0.12f
-+
-+private class PageSwipeState {
-+    var offset by mutableFloatStateOf(0f)
-+    var busy = false
-+}
++private const val SLIDE_MILLIS = 180
 +
 +/**
-+ * Simple page swipe: a quick horizontal swipe changes the page with a short slide + fade.
++ * Simple pager-style swipe: the page moves exactly with your finger.
 + *
-+ * The old page slides a little and fades out (90 ms), the page is switched, then the new page
-+ * slides back in from the other side (180 ms). The NavHost's own fade runs underneath.
-+ *
-+ * Pointer events are never consumed, so scrolling and child gestures are untouched.
++ * - Release past ~18% of the width: the page slides off, the page changes, and the new page
++ *   slides in from the other side.
++ * - Release before that: the page slides straight back.
++ * - Plain tweens only: no bounce, no spring, no fade, no resistance.
++ * - Vertical scrolling and children that consume horizontal drags still work.
 + *
 + * @param onSwipePage `next` is true when the finger moved left.
 + */
@@ -272,73 +267,66 @@ index 00000000..8a17451f
 +    enabled: Boolean,
 +    onSwipePage: (next: Boolean) -> Unit,
 +): Modifier {
-+    val state = remember { PageSwipeState() }
-+    LaunchedEffect(enabled) {
-+        if (!enabled) {
-+            state.offset = 0f
-+            state.busy = false
-+        }
-+    }
++    var dragX by remember { mutableFloatStateOf(0f) }
++    LaunchedEffect(enabled) { if (!enabled) dragX = 0f }
 +    if (!enabled) return this
 +
-+    val scope = rememberCoroutineScope()
 +    val currentOnSwipePage by rememberUpdatedState(onSwipePage)
-+    val threshold = with(LocalDensity.current) { SWIPE_DISTANCE.toPx() }
 +
++    // pointerInput sits outside graphicsLayer so the touch area stays put while the page moves.
 +    return this
-+        .pointerInput(threshold) {
-+            awaitEachGesture {
-+                awaitFirstDown(requireUnconsumed = false)
-+                var dx = 0f
-+                var dy = 0f
-+                while (true) {
-+                    val event = awaitPointerEvent(PointerEventPass.Main)
-+                    val change = event.changes.firstOrNull() ?: break
-+                    if (event.changes.size != 1 || change.isConsumed || !change.pressed) break
++        .pointerInput(Unit) {
++            coroutineScope {
++                var settle: Job? = null
++                awaitEachGesture {
++                    val down = awaitFirstDown(requireUnconsumed = false)
++                    // Grabbing the page mid-slide: stop and continue from where it is.
++                    settle?.cancel()
++                    val width = size.width.toFloat()
++                    var raw = dragX
 +
-+                    val delta = change.positionChange()
-+                    dx += delta.x
-+                    dy += delta.y
-+                    val absX = abs(dx)
-+                    val absY = abs(dy)
++                    val first = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
++                        raw += overSlop
++                        dragX = raw.coerceIn(-width, width)
++                        change.consume()
++                    }
++                    if (first == null) {
++                        val from = dragX
++                        if (from != 0f) settle = launch { slideTo(from, 0f) { dragX = it } }
++                        return@awaitEachGesture
++                    }
 +
-+                    // Turned into a vertical scroll: stop tracking.
-+                    if (absY > viewConfiguration.touchSlop && absY >= absX) break
-+                    // Deliberate horizontal swipe.
-+                    if (absX >= threshold && absX > 2f * absY) {
-+                        if (!state.busy) {
-+                            state.busy = true
-+                            val next = dx < 0f
-+                            scope.launch {
-+                                try {
-+                                    val dir = if (next) -1f else 1f
-+                                    animate(
-+                                        initialValue = 0f,
-+                                        targetValue = dir * SLIDE_FRACTION,
-+                                        animationSpec = tween(90, easing = FastOutLinearInEasing),
-+                                    ) { value, _ -> state.offset = value }
-+                                    currentOnSwipePage(next)
-+                                    animate(
-+                                        initialValue = -dir * SLIDE_FRACTION,
-+                                        targetValue = 0f,
-+                                        animationSpec = tween(180, easing = FastOutSlowInEasing),
-+                                    ) { value, _ -> state.offset = value }
-+                                } finally {
-+                                    state.offset = 0f
-+                                    state.busy = false
-+                                }
-+                            }
++                    val lifted = horizontalDrag(first.id) { change ->
++                        raw += change.positionChange().x
++                        dragX = raw.coerceIn(-width, width)
++                        change.consume()
++                    }
++
++                    val next = raw < 0f
++                    val commit = lifted && abs(raw) > width * COMMIT_FRACTION
++                    val from = dragX
++                    settle = launch {
++                        if (commit) {
++                            val exitTo = if (next) -width else width
++                            slideTo(from, exitTo) { dragX = it }
++                            currentOnSwipePage(next)
++                            slideTo(-exitTo, 0f) { dragX = it }
++                        } else {
++                            slideTo(from, 0f) { dragX = it }
 +                        }
-+                        break
 +                    }
 +                }
 +            }
 +        }
-+        .graphicsLayer {
-+            val offset = state.offset
-+            translationX = offset * size.width
-+            alpha = 1f - 0.5f * (abs(offset) / SLIDE_FRACTION)
-+        }
++        .graphicsLayer { translationX = dragX }
++}
++
++private suspend fun slideTo(from: Float, to: Float, onValue: (Float) -> Unit) {
++    animate(
++        initialValue = from,
++        targetValue = to,
++        animationSpec = tween(SLIDE_MILLIS, easing = FastOutSlowInEasing),
++    ) { value, _ -> onValue(value) }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 index 5de3c499..6a6fcce0 100644
