@@ -19,15 +19,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: swipe-navigation-settings
           submodules: recursive
 
       - name: Apply swipe follow-up patch
-        run: |
-          git fetch origin master --depth=1
-          git show FETCH_HEAD:swipe-followup.patch > swipe-followup.patch
-          git apply --check swipe-followup.patch
-          git apply swipe-followup.patch
+        run: git apply swipe-followup.patch
 
       - name: Setup JDK
         uses: actions/setup-java@v4
