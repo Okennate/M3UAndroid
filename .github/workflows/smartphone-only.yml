@@ -34,7 +34,6 @@ jobs:
         run: |
           git apply --check swipe-followup.patch
           git apply swipe-followup.patch
-          git apply player-defaults.patch
 
       - name: Fix parser plugin repositories
         run: |
