@@ -1,24 +1,16 @@
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-index 3d1a9d8..f6a7a30 100644
+index 665f88d7..47e62cda 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/App.kt
-@@ -16,7 +16,6 @@ import androidx.compose.animation.scaleIn
- import androidx.compose.animation.scaleOut
- import androidx.compose.animation.slideInVertically
- import androidx.compose.animation.slideOutVertically
--import androidx.compose.foundation.gestures.detectHorizontalDragGestures
- import androidx.compose.foundation.layout.Arrangement
- import androidx.compose.foundation.layout.Box
- import androidx.compose.foundation.layout.Column
-@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
- import androidx.compose.foundation.layout.fillMaxSize
- import androidx.compose.foundation.layout.fillMaxWidth
- import androidx.compose.foundation.layout.ime
--import androidx.compose.ui.input.pointer.pointerInput
- import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
- import androidx.compose.ui.input.nestedscroll.nestedScroll
- import androidx.compose.foundation.layout.isImeVisible
-@@ -103,6 +101,7 @@ import com.m3u.i18n.R.string
+@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
+ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
++import androidx.navigation.NavGraph.Companion.findStartDestination
+ import androidx.navigation.NavHostController
+ import androidx.navigation.compose.currentBackStackEntryAsState
+ import androidx.navigation.compose.rememberNavController
+@@ -101,6 +102,7 @@ import com.m3u.i18n.R.string
  import com.m3u.smartphone.ui.business.channel.PlayerActivity
  import com.m3u.smartphone.ui.business.playlist.components.ChannelGallery
  import com.m3u.smartphone.ui.common.AppNavHost
@@ -26,51 +18,82 @@ index 3d1a9d8..f6a7a30 100644
  import com.m3u.smartphone.ui.common.connect.RemoteControlSheet
  import com.m3u.smartphone.ui.common.connect.RemoteControlSheetValue
  import com.m3u.smartphone.ui.common.helper.LocalHelper
-@@ -128,7 +127,9 @@ import com.kyant.backdrop.backdrops.layerBackdrop
- import com.kyant.backdrop.backdrops.rememberLayerBackdrop
- import kotlinx.coroutines.flow.Flow
- import kotlinx.coroutines.launch
--import kotlin.math.abs
-+
-+/** Page order for swipe navigation (looping): swipe left goes to the next page. */
-+private val SWIPE_PAGES = listOf(Destination.Foryou, Destination.Favorite)
+@@ -189,6 +191,7 @@ private fun AppImpl(
  
- private val SEARCH_BAR_HIDE_DISTANCE = 24.dp
- private val SEARCH_BAR_SHOW_DISTANCE = 96.dp
-@@ -228,6 +229,7 @@ private fun AppImpl(
-             setVisible = { navigationVisible = it },
-         )
+     val zappingMode by preferenceOf(PreferencesKeys.ZAPPING_MODE)
+     val remoteControl by preferenceOf(PreferencesKeys.REMOTE_CONTROL)
++    val swipeNavigation by preferenceOf(PreferencesKeys.SWIPE_NAVIGATION)
+     val entry by navController.currentBackStackEntryAsState()
+     val currentDestination by remember(entry) {
+         derivedStateOf {
+@@ -222,7 +225,8 @@ private fun AppImpl(
      }
-+    val swipePageIndex = SWIPE_PAGES.indexOf(currentDestination)
      val isTopLevelRoute = currentDestination != null &&
          currentDestination != Destination.Setting && !nestedDetailVisible
-     val showBottomNavigation = !swipeNavigation && shouldShowBottomNavigation(
-@@ -350,15 +352,17 @@ private fun AppImpl(
-         showSearchBar = searchActive,
-         searchActive = searchActive,
-         searchBarScrollConnection = searchBarScrollConnection,
--        onSwipePage = {
--            val target = if (currentDestination == Destination.Favorite) {
--                Destination.Foryou
--            } else {
--                Destination.Favorite
-+        onSwipePage = { next ->
-+            if (swipePageIndex >= 0) {
-+                // Looping: swiping past the last page wraps to the first, and vice versa.
-+                val target = Math.floorMod(
-+                    swipePageIndex + if (next) 1 else -1,
-+                    SWIPE_PAGES.size,
-+                )
-+                navigateToDestination(SWIPE_PAGES[target])
+-    val showBottomNavigation = shouldShowBottomNavigation(
++    // In swipe mode the navigation bar is removed entirely.
++    val showBottomNavigation = !swipeNavigation && shouldShowBottomNavigation(
+         mode = navigationMode,
+         isTopLevelRoute = isTopLevelRoute && (navigationVisible || searchActive || imeVisible),
+         isSearchActive = searchActive,
+@@ -298,6 +302,23 @@ private fun AppImpl(
              }
--            navigateToDestination(target)
-         },
--        swipeNavigation = swipeNavigation && isTopLevelRoute,
-+        swipeNavigation = swipeNavigation && isTopLevelRoute && !searchActive && !imeVisible,
-         showContextualTopBar = shouldShowContextualTopBar(
-             isRootPlaylistConfiguration = isRootPlaylistConfiguration,
-             isNestedDetailVisible = nestedDetailVisible,
-@@ -452,7 +456,9 @@ private fun AppImpl(
+         })
+     }
++    // Swipe mode: a horizontal swipe on Home or Favourites switches to the other one (circular,
++    // so either direction). Both stay ordinary routes, so toggling the setting never rebuilds
++    // navigation. Search, the keyboard and Settings sub-pages suspend the gesture.
++    val swipeEnabled = swipeNavigation && !searchActive && !imeVisible && !nestedDetailVisible &&
++        (currentDestination == Destination.Foryou || currentDestination == Destination.Favorite)
++    val onSwipe: () -> Unit = {
++        val target = if (currentDestination == Destination.Foryou) {
++            Destination.Favorite
++        } else {
++            Destination.Foryou
++        }
++        navController.navigate(target.name) {
++            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
++            launchSingleTop = true
++            restoreState = true
++        }
++    }
+     val navigateToChannel: () -> Unit = {
+         if (!zappingMode || !PlayerActivity.isInPipMode) {
+             val options = ActivityOptions.makeCustomAnimation(context, 0, 0)
+@@ -320,6 +341,9 @@ private fun AppImpl(
+                 showBottomEdgeBlur = arguments.showBottomEdgeBlur,
+                 showContextualTopBar = arguments.showContextualTopBar,
+                 showSettingsAction = arguments.showSettingsAction,
++                swipeNavigation = arguments.swipeNavigation,
++                swipeEnabled = arguments.swipeEnabled,
++                onSwipe = arguments.onSwipe,
+                 showSearchBar = arguments.showSearchBar,
+                 searchActive = arguments.searchActive,
+                 searchBarScrollConnection = arguments.searchBarScrollConnection,
+@@ -346,6 +370,9 @@ private fun AppImpl(
+         ),
+         showSettingsAction = currentDestination != Destination.Setting,
+         onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
++        swipeNavigation = swipeNavigation,
++        swipeEnabled = swipeEnabled,
++        onSwipe = onSwipe,
+     )
+ 
+     Box(
+@@ -406,7 +433,11 @@ private fun AppImpl(
+                             )
+                         }
+                     },
+-                    layoutType = NavigationSuiteType.NavigationRail,
++                    layoutType = if (swipeNavigation) {
++                        NavigationSuiteType.None
++                    } else {
++                        NavigationSuiteType.NavigationRail
++                    },
+                     modifier = Modifier.fillMaxSize(),
+                 ) {
+                     Box(
+@@ -433,7 +464,9 @@ private fun AppImpl(
  
          if (navigationMode == AppNavigationMode.BottomOverlay) {
              AppUtilityLayer(
@@ -81,25 +104,27 @@ index 3d1a9d8..f6a7a30 100644
                  bottomNavigationVisible = bottomNavigationOccupiesSpace,
                  navigationClearance = contentInsets.navigationClearance,
                  safeBottomInset = safeBottomInset,
-@@ -530,7 +536,7 @@ private class AppContentArguments(
+@@ -508,6 +541,9 @@ private class AppContentArguments(
+     val showBottomEdgeBlur: Boolean,
+     val showContextualTopBar: Boolean,
+     val showSettingsAction: Boolean,
++    val swipeNavigation: Boolean,
++    val swipeEnabled: Boolean,
++    val onSwipe: () -> Unit,
      val showSearchBar: Boolean,
      val searchActive: Boolean,
      val searchBarScrollConnection: NestedScrollConnection,
--    val onSwipePage: () -> Unit,
-+    val onSwipePage: (next: Boolean) -> Unit,
-     val swipeNavigation: Boolean,
-     val onNestedDetailVisibilityChanged: (Boolean) -> Unit,
- )
-@@ -551,7 +557,7 @@ private fun AppContent(
+@@ -527,6 +563,9 @@ private fun AppContent(
+     showBottomEdgeBlur: Boolean,
+     showContextualTopBar: Boolean,
+     showSettingsAction: Boolean,
++    swipeNavigation: Boolean,
++    swipeEnabled: Boolean,
++    onSwipe: () -> Unit,
      showSearchBar: Boolean,
      searchActive: Boolean,
      searchBarScrollConnection: NestedScrollConnection,
--    onSwipePage: () -> Unit,
-+    onSwipePage: (next: Boolean) -> Unit,
-     swipeNavigation: Boolean,
-     onNestedDetailVisibilityChanged: (Boolean) -> Unit,
-     modifier: Modifier = Modifier,
-@@ -688,26 +694,15 @@ private fun AppContent(
+@@ -665,10 +704,12 @@ private fun AppContent(
              contentPadding = contentPadding,
              showBottomEdgeBlur = showBottomEdgeBlur,
              onNestedDetailVisibilityChanged = onNestedDetailVisibilityChanged,
@@ -107,32 +132,46 @@ index 3d1a9d8..f6a7a30 100644
              modifier = Modifier
                  .fillMaxWidth()
                  .weight(1f)
-                 .nestedScroll(searchBarScrollConnection)
--                .pointerInput(swipeNavigation, navController.currentBackStackEntry) {
--                    if (swipeNavigation) {
--                        var horizontalDistance = 0f
--                        detectHorizontalDragGestures(
--                            onHorizontalDrag = { change, dragAmount ->
--                                horizontalDistance += dragAmount
--                                change.consume()
--                            },
--                            onDragEnd = {
--                                if (abs(horizontalDistance) >= 72f) onSwipePage()
--                                horizontalDistance = 0f
--                            },
--                            onDragCancel = { horizontalDistance = 0f },
--                        )
--                    }
--                },
-+                .horizontalPageSwipe(
-+                    enabled = swipeNavigation,
-+                    onSwipePage = onSwipePage,
-+                ),
+-                .nestedScroll(searchBarScrollConnection),
++                .nestedScroll(searchBarScrollConnection)
++                .horizontalPageSwipe(enabled = swipeEnabled, onSwipePage = { onSwipe() }),
          )
      }
          if (!showContextualTopBar && !showSearchBar && !searchActive) {
+@@ -681,17 +722,20 @@ private fun AppContent(
+                         end = 8.dp,
+                     ),
+             ) {
+-                IconButton(
+-                    onClick = {
+-                        coroutineScope.launch {
+-                            searchBarState.animateToExpanded()
+-                        }
+-                    },
+-                ) {
+-                    Icon(
+-                        imageVector = Icons.Default.Search,
+-                        contentDescription = stringResource(string.ui_search_placeholder),
+-                    )
++                // Swipe mode: search lives at the top of the Settings screen instead.
++                if (!swipeNavigation) {
++                    IconButton(
++                        onClick = {
++                            coroutineScope.launch {
++                                searchBarState.animateToExpanded()
++                            }
++                        },
++                    ) {
++                        Icon(
++                            imageVector = Icons.Default.Search,
++                            contentDescription = stringResource(string.ui_search_placeholder),
++                        )
++                    }
+                 }
+                 if (showSettingsAction) {
+                     IconButton(onClick = { navigateToDestination(Destination.Setting) }) {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
-index c2c7790..e30ddb4 100644
+index c2c7790e..e30ddb4d 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/channel/ChannelScreen.kt
 @@ -23,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
@@ -187,7 +226,7 @@ index c2c7790..e30ddb4 100644
      )
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt
 new file mode 100644
-index 0000000..0379952
+index 00000000..0379952e
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/components/SettingsSearchField.kt
 @@ -0,0 +1,58 @@
@@ -250,7 +289,7 @@ index 0000000..0379952
 +    }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
-index 072d9f3..d1a1cf5 100644
+index 072d9f3c..d1a1cf5a 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/AppearanceFragment.kt
 @@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
@@ -302,8 +341,36 @@ index 072d9f3..d1a1cf5 100644
          item {
              SwitchSharedPreference(
                  title = string.feat_setting_compact_dimension,
+diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
+index 66999a3b..ece71b1d 100644
+--- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
++++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/business/setting/fragments/OptionalFragment.kt
+@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.ReplayCircleFilled
+ import androidx.compose.material.icons.rounded.ScreenRotation
+ import androidx.compose.material.icons.rounded.SettingsEthernet
+ import androidx.compose.material.icons.rounded.SettingsRemote
++import androidx.compose.material.icons.rounded.Swipe
+ import androidx.compose.material.icons.rounded.Sync
+ import androidx.compose.material.icons.rounded.Timer
+ import androidx.compose.material.icons.rounded.Unarchive
+@@ -336,5 +337,15 @@ internal fun OptionalFragment(
+                 onChanged = { remoteControl = !remoteControl }
+             )
+         }
++        item {
++            var swipeNavigation by mutablePreferenceOf(PreferencesKeys.SWIPE_NAVIGATION)
++            SwitchSharedPreference(
++                title = string.feat_setting_swipe_navigation,
++                content = string.feat_setting_swipe_navigation_description,
++                icon = Icons.Rounded.Swipe,
++                checked = swipeNavigation,
++                onChanged = { swipeNavigation = !swipeNavigation }
++            )
++        }
+     }
+ }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
-index 42f6433..3df1e1e 100644
+index 42f64336..3df1e1ee 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/AppNavHost.kt
 @@ -34,6 +34,7 @@ fun AppNavHost(
@@ -324,7 +391,7 @@ index 42f6433..3df1e1e 100644
              navigateToChannel = {
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 new file mode 100644
-index 0000000..a71d344
+index 00000000..a71d344c
 --- /dev/null
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/HorizontalSwipe.kt
 @@ -0,0 +1,105 @@
@@ -434,7 +501,7 @@ index 0000000..a71d344
 +    ) { value, _ -> onValue(value) }
 +}
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
-index 5de3c49..6a6fcce 100644
+index 0ff822d6..a1c96e59 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/common/RootGraph.kt
 @@ -2,16 +2,23 @@ package com.m3u.smartphone.ui.common
@@ -469,8 +536,8 @@ index 5de3c49..6a6fcce 100644
 +    onOpenSearch: () -> Unit = {},
  ) {
      composable(
-         route = Destination.Foryou.name,
-@@ -78,9 +87,18 @@ fun NavGraphBuilder.rootGraph(
+         route = Destination.Foryou.name
+@@ -74,9 +83,18 @@ fun NavGraphBuilder.rootGraph(
          enterTransition = { fadeIn() },
          exitTransition = { fadeOut() }
      ) {
@@ -492,7 +559,7 @@ index 5de3c49..6a6fcce 100644
              modifier = Modifier
                  .fillMaxSize()
                  .then(
-@@ -93,6 +111,20 @@ fun NavGraphBuilder.rootGraph(
+@@ -89,6 +107,20 @@ fun NavGraphBuilder.rootGraph(
                          Modifier
                      },
                  ),
@@ -515,7 +582,7 @@ index 5de3c49..6a6fcce 100644
      }
  }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskDefaults.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskDefaults.kt
-index ff02cca..57810be 100644
+index ff02cca2..57810bec 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskDefaults.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskDefaults.kt
 @@ -1,5 +1,5 @@
@@ -526,7 +593,7 @@ index ff02cca..57810be 100644
 +    const val MIN_DURATION_MILLIS = 4_000L
  }
 diff --git a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
-index 89e8821..98eef01 100644
+index 89e88215..98eef012 100644
 --- a/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
 +++ b/app/smartphone/src/main/java/com/m3u/smartphone/ui/material/components/mask/MaskState.kt
 @@ -38,7 +38,7 @@ fun MaskState.toggle() {
@@ -639,7 +706,7 @@ index 89e8821..98eef01 100644
 +    return recommendedDurationMillis.coerceAtLeast(baseDurationMillis)
  }
 diff --git a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
-index c1df9dd..022952a 100644
+index c1df9ddc..022952a5 100644
 --- a/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
 +++ b/app/smartphone/src/test/java/com/m3u/smartphone/ui/material/components/mask/MaskStateTest.kt
 @@ -12,20 +12,20 @@ class MaskStateTest {
@@ -706,7 +773,7 @@ index c1df9dd..022952a 100644
          val state = MaskStateCoroutineImpl(
              coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 diff --git a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
-index 8e051d0..a3e1952 100644
+index 8e051d0d..a3e1952e 100644
 --- a/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 +++ b/business/favorite/src/main/java/com/m3u/business/favorite/FavouriteViewModel.kt
 @@ -13,6 +13,7 @@ import androidx.paging.PagingData
@@ -740,7 +807,7 @@ index 8e051d0..a3e1952 100644
          )
  
 diff --git a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
-index 03a6bbb..9c9fbdf 100644
+index 03a6bbb5..9c9fbdf9 100644
 --- a/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 +++ b/business/playlist/src/main/java/com/m3u/business/playlist/PlaylistViewModel.kt
 @@ -21,6 +21,7 @@ import androidx.work.WorkQuery
@@ -775,7 +842,7 @@ index 03a6bbb..9c9fbdf 100644
          )
  
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
-index 4d37a4e..c8151c1 100644
+index 35690d3f..348b2949 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/architecture/preferences/Preferences.kt
 @@ -20,6 +20,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
@@ -803,8 +870,11 @@ index 4d37a4e..c8151c1 100644
  fun <T> Settings.flowOf(key: Preferences.Key<T>): Flow<T> = data.mapNotNull { it[key] }
  
  suspend operator fun <T> Settings.get(key: Preferences.Key<T>): T = coroutineScope {
-@@ -189,7 +200,9 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
+@@ -186,9 +197,12 @@ private val PREFERENCES: Map<Preferences.Key<*>, Any> = buildMap {
+     put(PreferencesKeys.SMOOTH_QUALITY_SWITCHING, false)
+     put(PreferencesKeys.CLOCK_MODE, false)
      put(PreferencesKeys.REMOTE_CONTROL, false)
++    put(PreferencesKeys.SWIPE_NAVIGATION, false)
      put(PreferencesKeys.SLIDER, false)
      put(PreferencesKeys.ALWAYS_SHOW_REPLAY, false)
 -    put(PreferencesKeys.PLAYER_PANEL, false)
@@ -814,7 +884,7 @@ index 4d37a4e..c8151c1 100644
      put(PreferencesKeys.COMPACT_DIMENSION, true)
      put(PreferencesKeys.EXTERNAL_EXTENSIONS, false)
  }
-@@ -217,6 +230,8 @@ suspend fun Settings.applyDefaultValues() {
+@@ -216,6 +230,8 @@ suspend fun Settings.applyDefaultValues() {
  private val applied = AtomicBoolean(false)
  
  object PreferencesKeys {
@@ -823,8 +893,16 @@ index 4d37a4e..c8151c1 100644
      val PLAYLIST_STRATEGY = intPreferencesKey("playlist-strategy")
      val ROW_COUNT = intPreferencesKey("rowCount")
  
+@@ -247,6 +263,7 @@ object PreferencesKeys {
+     val SMOOTH_QUALITY_SWITCHING = booleanPreferencesKey("smooth-quality-switching")
+     val CLOCK_MODE = booleanPreferencesKey("12h-clock-mode")
+     val REMOTE_CONTROL = booleanPreferencesKey("remote-control")
++    val SWIPE_NAVIGATION = booleanPreferencesKey("swipe-navigation")
+ 
+     val SLIDER = booleanPreferencesKey("slider")
+     val ALWAYS_SHOW_REPLAY = booleanPreferencesKey("always-show-replay")
 diff --git a/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt b/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
-index 60faa30..d43a16d 100644
+index 60faa30c..d43a16d2 100644
 --- a/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
 +++ b/core/foundation/src/main/java/com/m3u/core/foundation/wrapper/Sort.kt
 @@ -11,5 +11,17 @@ enum class Sort(@StringRes val resId: Int) {
@@ -848,7 +926,7 @@ index 60faa30..d43a16d 100644
  }
 \ No newline at end of file
 diff --git a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
-index 9cc6ca4..7ec2ae5 100644
+index 9cc6ca4b..7ec2ae58 100644
 --- a/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 +++ b/data/src/main/java/com/m3u/data/service/internal/PlayerManagerImpl.kt
 @@ -884,7 +884,6 @@ class PlayerManagerImpl @Inject constructor(
@@ -860,7 +938,7 @@ index 9cc6ca4..7ec2ae5 100644
                      .also { it.applyVideoQuality(tuning.videoQuality) }
              )
 diff --git a/i18n/src/main/res/values/feat_setting.xml b/i18n/src/main/res/values/feat_setting.xml
-index 8cee5e3..b2c218a 100644
+index be0e539c..3b82e750 100644
 --- a/i18n/src/main/res/values/feat_setting.xml
 +++ b/i18n/src/main/res/values/feat_setting.xml
 @@ -80,6 +80,8 @@
@@ -872,3 +950,12 @@ index 8cee5e3..b2c218a 100644
      <string name="feat_setting_clip_mode_adaptive">adaptive</string>
      <string name="feat_setting_clip_mode_clip">clip</string>
      <string name="feat_setting_clip_mode_stretched">stretched</string>
+@@ -174,6 +176,8 @@
+     <string name="feat_setting_epg_clock_mode">programme 12h clock mode</string>
+     <string name="feat_setting_remote_control">remote control</string>
+     <string name="feat_setting_remote_control_description">turn on the ability to remotely control your TV</string>
++    <string name="feat_setting_swipe_navigation">swipe navigation</string>
++    <string name="feat_setting_swipe_navigation_description">swipe left or right to switch between home and favourites, and hide the navigation bar. settings opens from the settings icon</string>
+     <string name="feat_setting_remote_control_tv_side">remote control</string>
+     <string name="feat_setting_remote_control_tv_side_description">allow smartphones to control your TV</string>
+     <string name="feat_setting_subscribe_for_tv">Add to TV</string>
