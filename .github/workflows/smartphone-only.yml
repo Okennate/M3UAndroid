@@ -1,4 +1,3 @@
-
 name: Smartphone APK Only
 
 on:
@@ -23,10 +22,8 @@ jobs:
           ref: master
           submodules: recursive
 
-      - name: Apply patches
-        run: |
-          git apply swipe-followup.patch
-          git apply default-sort.patch
+      - name: Apply swipe follow-up patch
+        run: git apply swipe-followup.patch
 
       - name: Fix parser plugin repositories
         run: |
@@ -35,7 +32,7 @@ jobs:
 
           settings = Path("parser/settings.gradle.kts")
           if not settings.is_file():
-              raise SystemExit("Parser settings file missing")
+              raise SystemExit("parser/settings.gradle.kts is missing; submodule checkout failed")
 
           content = settings.read_text()
           old = """pluginManagement {
@@ -52,8 +49,14 @@ jobs:
               }
           }"""
 
-          if old in content:
+          if new in content:
+              print("Parser plugin repositories are already corrected.")
+          elif old in content:
               settings.write_text(content.replace(old, new, 1))
+              print("Updated parser plugin repositories.")
+          else:
+              raise SystemExit("Unexpected parser/settings.gradle.kts content")
+
           PY
 
       - name: Fix native-load plugin repositories
@@ -63,7 +66,7 @@ jobs:
 
           settings = Path("native-load-gradle-plugin/settings.gradle.kts")
           if not settings.is_file():
-              raise SystemExit("Native-load settings file missing")
+              raise SystemExit("native-load-gradle-plugin/settings.gradle.kts is missing; submodule checkout failed")
 
           content = settings.read_text()
           old = """pluginManagement {
@@ -81,8 +84,14 @@ jobs:
               }
           }"""
 
-          if old in content:
+          if new in content:
+              print("native-load plugin repositories are already corrected.")
+          elif old in content:
               settings.write_text(content.replace(old, new, 1))
+              print("Updated native-load plugin repositories.")
+          else:
+              raise SystemExit("Unexpected native-load-gradle-plugin/settings.gradle.kts content")
+
           PY
 
       - name: Setup JDK
@@ -102,7 +111,7 @@ jobs:
             mkdir -p ~/.android
             echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
           else
-            echo "::warning::DEBUG_KEYSTORE_BASE64 secret not set"
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret not set - APK will get a new signature every build"
           fi
 
       - name: Build smartphone release APK
