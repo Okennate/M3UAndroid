@@ -32,7 +32,6 @@ jobs:
 
       - name: Apply follow-up patch
         run: |
-          git apply --check swipe-followup.patch
           git apply swipe-followup.patch
           git apply default-sort.patch
 
